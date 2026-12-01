@@ -101,6 +101,9 @@ function botPage(): string {
   const path = '/choi-co-vua-voi-may/';
   // Một lúc thật trong ván: bạn cầm Đen, xin gợi ý tới nấc 3 thì app vẽ mũi tên nước cụ thể
   const ý = after(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nd4', 'Nxe5'], 7);
+  // Một nước hỏng thật và đúng câu bảng chấm viết cho nó. Stockfish (độ sâu 20):
+  // trước 4…h6 là 0.00, sau là +6.4 cho Trắng (5.Nxf7 bắt đôi Hậu và Xe); nên đi 4…d5.
+  const hỏng = after(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'h6'], 8);
   const qa: [string, string][] = [
     ['Chơi cờ vua với máy trên Lật Cờ có mất phí không?', 'Không. Chơi với máy, gợi ý, đi lại và chấm ván đều miễn phí.'],
     [
@@ -110,15 +113,22 @@ function botPage(): string {
     ['Chơi trên điện thoại được không?', 'Được. Trang chạy trên trình duyệt điện thoại, và có thể thêm vào màn hình chính để mở như một ứng dụng.'],
   ];
   const desc =
-    'Chơi cờ vua với máy miễn phí, không cần đăng ký: 8 cấp độ từ người mới tập tới Stockfish mạnh hết sức, có gợi ý, đi lại và chấm từng nước sau ván. Chơi ngay trên điện thoại hoặc máy tính.';
+    'Chơi cờ vua với máy miễn phí, không cần đăng ký: 8 cấp độ từ người mới tập tới Stockfish mạnh hết sức. Hết ván, máy chấm từng nước và nói bằng tiếng Việt vì sao nước đó hỏng, nên đi gì. Chơi ngay trên điện thoại hoặc máy tính.';
   const body = `
 ${crumb()}
 <h1>Chơi cờ vua với máy</h1>
-<p class="lead">Mở là chơi, không cần tài khoản. Chọn một trong 8 cấp độ, từ máy đôi khi để hở quân cho người mới tới Stockfish mạnh hết sức.</p>
+<p class="lead">Mở là chơi, không cần tài khoản. Đánh xong, máy chỉ ra từng nước bạn đi hỏng và nói bằng tiếng Việt vì sao hỏng, lẽ ra nên đi gì. Tám cấp độ, từ máy đôi khi để hở quân cho người mới tới Stockfish mạnh hết sức.</p>
 <p><a class="cta" href="/#/choi">Chơi với máy ngay</a></p>
 
+<h2>Đánh xong biết mình hỏng ở đâu</h2>
+<p>Thua máy mà không biết thua vì đâu thì ván sau lại thua đúng chỗ đó. Hết ván, Stockfish chấm từng nước ngay trong trình duyệt của bạn; nước nào hỏng thì có một câu nói chuyện gì xảy ra: quân để không ai giữ, dính đòn đôi, bỏ lỡ chiếu hết, Vua bị chặn đường thoát ở hàng cuối. Chấm bao nhiêu ván cũng được.</p>
+${fig(
+    { fen: hỏng.fen, orientation: 'b', lastMove: hỏng.lastMove, badge: { square: 'h6', cls: 'blunder' }, arrows: [{ from: 'g5', to: 'f7', brush: 'r' }] as Arrow[], label: 'Đen vừa đi h6, Mã trắng g5 sắp nhảy vào f7' },
+    '<b>4…h6 ?? Sai nghiêm trọng.</b> Mã đối thủ nhảy vào f7 là đòn đôi: cùng lúc nhắm Hậu d8 và Xe h8. Nên đi d5, thế cờ ngang ngửa.',
+  )}
+
 <h2>Tám cấp độ máy</h2>
-<p>Ba cấp đầu không chơi ngẫu nhiên: máy nghĩ nông rồi cố ý chọn một nước chưa tốt nhất, nên sai lầm giống người thật (để hở quân, bỏ lỡ nước ăn). Từ cấp 4, máy dùng Stockfish giới hạn theo Elo.</p>
+<p>Máy không chơi ngẫu nhiên. Mỗi nước, Stockfish tìm vài nước tốt nhất; cấp càng thấp thì máy càng hay chọn một nước kém hơn một chút, thỉnh thoảng để hở quân, nên sai lầm giống người thật. Nước ăn Hậu hay chiếu hết thì cấp nào cũng không bỏ qua. Cấp 8 là Stockfish mạnh hết sức.</p>
 <table>
   <tr><th>Cấp</th><th>Hợp với</th></tr>
   ${LEVELS.map((l) => `<tr><td>${esc(l.name)}</td><td>${esc(l.hint)}</td></tr>`).join('\n  ')}
@@ -129,8 +139,8 @@ ${crumb()}
 <ul>
   <li><b>Gợi ý ba nấc</b>: lần đầu chỉ nói nên để ý gì, lần hai nói quân nào, lần ba mới chỉ nước cụ thể.</li>
   <li><b>Đi lại</b> nước vừa đi, không giới hạn.</li>
-  <li><b>Trợ lý</b> báo khi bạn sắp đi một nước hỏng nặng, để bạn nghĩ lại trước khi máy trừng phạt.</li>
-  <li><b>Chấm ván</b> sau trận: từng nước được xếp loại (hay, sai, sai nặng), kèm biểu đồ đánh giá và nước tốt hơn.</li>
+  <li><b>Trợ lý</b> chấm từng nước ngay lúc bạn đi: nước hỏng hiện nhãn ?! ? ?? và nước hay hơn, máy vẫn đáp như thường.</li>
+  <li><b>Chấm ván</b> sau trận: từng nước được xếp loại (hay, sai, sai nặng), kèm câu giải thích vì sao, biểu đồ đánh giá và nước tốt hơn.</li>
 </ul>
 ${fig(
     { fen: ý.fen, orientation: 'b', lastMove: ý.lastMove, arrows: [{ from: 'd8', to: 'g5' }] as Arrow[], label: 'Gợi ý nấc 3: Hậu d8 ra g5' },
@@ -182,11 +192,11 @@ function onlinePage(): string {
     ],
   ];
   const desc =
-    'Chơi cờ vua online với người miễn phí: ghép trận theo Elo trong vài giây, 4 thể thức 3+2, 5+0, 10+0, 15+10, mời bạn bè bằng mã, chấm từng nước sau ván. Không cần cài đặt.';
+    'Chơi cờ vua online với người miễn phí: ghép trận theo Elo trong vài giây, 4 thể thức 3+2, 5+0, 10+0, 15+10, mời bạn bè bằng mã. Sau ván, máy chỉ ra nước hỏng và giải thích bằng lời. Không cần cài đặt.';
   const body = `
 ${crumb()}
 <h1>Chơi cờ vua online với người</h1>
-<p class="lead">Bấm Tìm trận, Lật Cờ ghép bạn với người có Elo gần nhất. Chơi ngay trên trình duyệt, điện thoại hay máy tính đều được, không cần cài gì.</p>
+<p class="lead">Bấm Tìm trận, Lật Cờ ghép bạn với người có Elo gần nhất. Thắng hay thua, hết ván máy chỉ ra bạn hỏng ở nước nào và vì sao. Chơi ngay trên trình duyệt, điện thoại hay máy tính, không cần cài gì.</p>
 <p><a class="cta" href="/#/ban">Tìm trận</a></p>
 
 <h2>Bốn thể thức</h2>
@@ -203,7 +213,7 @@ ${crumb()}
   <li><b>Theo Elo</b>: lúc đầu chỉ ghép người gần sức bạn, chờ lâu thì nới dần khoảng cách.</li>
   <li><b>Không phải chờ</b>: sau 5 giây chưa có ai, bạn đấu với một AI có Elo gần bạn. AI luôn ghi rõ là AI.</li>
   <li><b>Mời bạn bè</b>: lấy mã 6 ký tự, gửi qua Zalo hay Messenger, bạn nhập mã là vào ván.</li>
-  <li><b>Sau ván</b>: mở chấm ván để xem nước nào hay, nước nào hỏng, và đáng lẽ nên đi gì.</li>
+  <li><b>Sau ván</b>: mở chấm ván để xem nước nào hay, nước nào hỏng, vì sao hỏng (quân để không ai giữ, dính đòn đôi, bỏ lỡ chiếu hết…) và đáng lẽ nên đi gì.</li>
 </ul>
 
 <h2>Câu hỏi hay gặp</h2>

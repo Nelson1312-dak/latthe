@@ -305,10 +305,11 @@ function setupPanel(): string {
         <div class="side-row" role="group" aria-label="Bên cầm quân">${sides}</div>
       </div>
       <button class="pref-row assist-toggle" data-pref="assist" role="switch" aria-checked="${prefs().assist}">
-        <span class="pref-text"><b>Trợ lý</b><span>Chấm từng nước bạn đi</span></span>
+        <span class="pref-text"><b>Trợ lý</b><span>Chấm ngay lúc bạn đi</span></span>
         <span class="switch${prefs().assist ? ' is-on' : ''}" aria-hidden="true"><i></i></span>
       </button>
       ${button({ label: 'Chơi', kind: 'primary', icon: 'play', full: true })}
+      ${auth.user ? '' : '<p class="setup-note">Hết ván có bảng chấm: nước nào hỏng, vì sao, lẽ ra nên đi gì.</p>'}
       <button class="link-btn" data-mode="human">Hai người một máy</button>
       ${engineError ? notice(engineError, 'danger', 'engine') : ''}
   </div>`;

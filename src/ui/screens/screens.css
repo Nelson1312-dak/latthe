@@ -643,6 +643,18 @@
   display: grid;
   gap: var(--s-3);
 }
+/* Khách chưa đăng nhập: một câu nói nút Chơi dẫn tới đâu (bảng chấm sau ván). Chữ
+   thường, không khung, không icon, không lời chào hàng ("miễn phí", "bằng tiếng Việt"
+   để cho trang SEO). Trên điện thoại câu này nằm dưới mép màn (nút chính là .quick-start
+   ngay dưới bàn cờ) — chấp nhận: ở đó bảng chấm sau ván đầu tự nói điều này. Đừng nhét
+   vào .quick-start, nó lấy chỗ của bàn cờ. */
+.setup-note {
+  margin: calc(var(--s-1) * -1) 0 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--text-2);
+  text-wrap: pretty;
+}
 .seg {
   display: flex;
   flex-wrap: wrap;
