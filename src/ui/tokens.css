@@ -173,12 +173,20 @@
 [data-board] {
   --coord-light: var(--sq-light);
   --coord-dark: var(--sq-dark);
+  /* Nền trơn cho quân lẻ ngoài bàn (mặt máy, Vua chỉ bên): màu ô, không phải màu chữ toạ độ */
+  --face-light: var(--coord-light);
+  --face-dark: var(--coord-dark);
+  /* Dấu trên bàn đặt lại ở đây: bàn mẫu Gỗ/Xanh lồng trong trang đang dùng bàn Trắng đen
+     không thừa hưởng dấu mờ của bàn tối */
+  --mark-move: rgb(255 255 51 / 0.42);
+  --mark-select: rgb(255 255 51 / 0.55);
+  --mark-legal: rgb(0 0 0 / 0.2);
 }
 [data-board='wood'] {
   --sq-light: #ead8b6;
   --sq-dark: #b08a62;
 }
-/* Xanh lá như chess.com — mặc định */
+/* Xanh lá như chess.com (bàn tự về đây khi bỏ bộ Chữ cái khỏi bàn Trắng đen) */
 [data-board='green'] {
   --sq-light: #ebecd0;
   --sq-dark: #739552;
@@ -245,19 +253,40 @@
 /* Trắng đen (17/12/2026): nền than một màu, chấm giữa ô (pattern do src/app/prefs.ts cắm vào
    trang). Toạ độ xám nhạt cho mọi ô vì không còn ô sáng/tối. */
 [data-board='mono'] {
-  --sq-light: url(#tex-light) #2a2926;
-  --sq-dark: url(#tex-dark) #2a2926;
+  /* Màu nền bàn: ô mẫu chấm (prefs.ts) tô bằng biến này qua class .mono-sq */
+  --mono-sq: #2a2926;
+  --sq-light: url(#tex-light) var(--mono-sq);
+  --sq-dark: url(#tex-dark) var(--mono-sq);
   --coord-light: #8d8a83;
   --coord-dark: #8d8a83;
-  /* Vàng 42% trên nền than thành ô ô liu chói: ô vừa đi chỉ ấm lên một chút */
-  --mark-move: rgb(214 190 120 / 0.2);
+  /* Mặt máy, Vua chỉ bên: quân trên nền ngà như đĩa quân Trắng */
+  --face-light: #f3f1ea;
+  --face-dark: #f3f1ea;
+  /* Vàng 42% trên nền than thành ô ô liu chói: ô vừa đi chỉ ấm lên vừa đủ thấy quanh đĩa */
+  --mark-move: rgb(214 190 120 / 0.3);
   --mark-select: rgb(214 190 120 / 0.34);
   /* Chấm nước đi được: sáng, to hơn hẳn chấm trang trí (r 1.6, mờ) có sẵn ở mọi ô */
-  --mark-legal: rgb(243 241 234 / 0.45);
+  --mark-legal: #8a8780;
 }
 /* Bàn than nằm trên nền trang gần cùng màu: thêm mép mảnh để bàn vẫn là thứ nổi nhất */
+/* Giao diện Tối: nền trang (#302e2b) gần trùng màu than, bàn tối hẳn xuống để còn mép */
+:root:not([data-theme='light'])[data-board='mono'] {
+  --mono-sq: #1a1917;
+}
+.mono-sq {
+  fill: var(--mono-sq, #2a2926);
+}
 [data-board='mono'] svg.board {
-  outline: 1px solid #4a4843;
+  outline: 1px solid var(--line-strong);
+}
+/* Vua bị chiếu: đĩa quân che gần hết quầng đỏ, thêm vòng đỏ quanh đĩa */
+.check-ring {
+  fill: none;
+  stroke: var(--mark-check);
+  stroke-width: 0;
+}
+[data-board='mono'] .check-ring {
+  stroke-width: 3px;
 }
 [data-board='tex-book'] {
   --sq-light: url(#tex-light) #f1ead9;

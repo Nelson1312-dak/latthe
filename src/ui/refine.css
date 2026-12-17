@@ -599,7 +599,7 @@ a {
 
 /* ---- 29. Thanh người chơi: mặt máy là con Mã trên nền ô tối, mình là chữ cái đầu ---- */
 .player-face.is-bot {
-  background: var(--coord-dark);
+  background: var(--face-dark);
 }
 .face-letter {
   font-size: 18px;
@@ -821,7 +821,7 @@ a {
   box-sizing: border-box;
   padding: 2px;
   border-radius: 4px;
-  background: var(--coord-light);
+  background: var(--face-light);
 }
 :root:not([data-theme='light']) .side-mark .side-piece {
   padding: 1px;
@@ -953,7 +953,7 @@ a {
 }
 /* Thẻ đối thủ ở bảng chọn: con Mã đen trên nền ô tối như ảnh đại diện máy */
 .bot-face {
-  background: var(--coord-dark);
+  background: var(--face-dark);
   border-radius: var(--r-md);
 }
 /* Cột độ chính xác: không giữ chỗ khi ván chưa chấm; điện thoại vẫn hiện */

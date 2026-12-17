@@ -29,6 +29,9 @@ export type BoardTheme =
  * hoạ sĩ vẽ, giấy phép mở — ghi công ở chân trang và trong LICENSES.txt.
  */
 export const PIECE_SETS = [
+  // Mặc định, đứng đầu ô chọn. Tự vẽ (scripts/build-letter-pieces.mjs): vòng tròn có chữ,
+  // đi cùng bàn Trắng đen
+  { id: 'chu', name: 'Chữ cái', author: 'Lật Cờ', license: 'GPL-3' },
   { id: 'merida', name: 'Merida', author: 'Armando Hernandez Marroquin', license: 'GPLv2+' },
   { id: 'celtic', name: 'Celtic', author: 'Maurizio Monge', license: 'MIT' },
   { id: 'papercut', name: 'Papercut', author: 'Nikolay Anzarov', license: 'CC BY 4.0' },
@@ -37,8 +40,6 @@ export const PIECE_SETS = [
   { id: 'chessnut', name: 'Chessnut', author: 'Alexis Luengas', license: 'Apache 2.0' },
   { id: 'mpchess', name: 'MPChess', author: 'Maxime Chupin', license: 'GPLv3+' },
   { id: 'cburnett', name: 'Cburnett', author: 'Colin M.L. Burnett', license: 'CC BY-SA 3.0' },
-  // Tự vẽ (scripts/build-letter-pieces.mjs): vòng tròn có chữ, đi cùng bàn Trắng đen
-  { id: 'chu', name: 'Chữ cái', author: 'Lật Cờ', license: 'GPL-3' },
 ] as const;
 export type PieceSet = (typeof PIECE_SETS)[number]['id'];
 
@@ -70,6 +71,9 @@ export const BOARD_THEMES: {
   /** Bàn một màu, mỗi ô một dấu chấm giữa (bàn cờ chữ, như sách và bàn tập). */
   dots?: string;
 }[] = [
+  // Mặc định, đứng đầu ô chọn. Trắng đen: nền than một màu, không kẻ ô sáng tối; ô trống
+  // có dấu chấm. Đi với bộ quân Chữ cái.
+  { id: 'mono', name: 'Trắng đen', light: '#2a2926', dark: '#2a2926', dots: '#4a4843' },
   { id: 'tex-wood', name: 'Gỗ thật', light: '#e3c796', dark: '#7b4f2f', tex: ['maple', 'walnut'] },
   { id: 'tex-rosewood', name: 'Hồng mộc', light: '#ead6ad', dark: '#6b3121', tex: ['boxwood', 'rosewood'] },
   { id: 'tex-marble', name: 'Cẩm thạch', light: '#e9e7e1', dark: '#4f7564', tex: ['marble-white', 'marble-green'] },
@@ -85,30 +89,45 @@ export const BOARD_THEMES: {
   { id: 'teal', name: 'Ngọc', light: '#dce8e3', dark: '#5a8a7f' },
   { id: 'purple', name: 'Tím', light: '#e5e0ec', dark: '#81719f' },
   { id: 'coral', name: 'San hô', light: '#f0dfd2', dark: '#b97a63' },
-  // Trắng đen: nền than một màu, không kẻ ô sáng tối; ô trống có dấu chấm. Đi với bộ quân Chữ cái.
-  { id: 'mono', name: 'Trắng đen', light: '#2a2926', dark: '#2a2926', dots: '#4a4843' },
 ];
 
-// Mặc định giống chess.com: bàn xanh lá, có toạ độ, có chấm, hỏi khi phong cấp.
-const DEFAULT: Prefs = { board: 'green', pieces: 'merida', coords: true, legal: true, autoQueen: false, assist: true };
+// Mặc định: bàn Trắng đen với quân Chữ cái (bàn tập cho người học: nhìn chữ là nhớ ký
+// hiệu trong sổ nước đi), có toạ độ, có chấm, hỏi khi phong cấp.
+const DEFAULT: Prefs = { board: 'mono', pieces: 'chu', coords: true, legal: true, autoQueen: false, assist: true };
+
+/**
+ * Bàn Trắng đen chỉ đi với bộ Chữ cái: quân hình màu Đen chìm vào nền tối. Ai đã tự
+ * chọn bộ quân hình (mà chưa từng chọn bàn) thì giữ quân, đổi bàn về Xanh lá.
+ */
+function fitPair(p: Prefs, boardChosen: boolean): Prefs {
+  if (p.board !== 'mono' || p.pieces === 'chu') return p;
+  return boardChosen ? { ...p, pieces: 'chu' } : { ...p, board: 'green' };
+}
 
 let current: Prefs = load();
 
 function load(): Prefs {
   try {
     const raw = JSON.parse(localStorage.getItem('prefs') ?? '{}') as Partial<Prefs>;
-    const board = BOARD_THEMES.some((t) => t.id === raw.board) ? raw.board! : DEFAULT.board;
-    return {
-      board,
+    const chosen = BOARD_THEMES.some((t) => t.id === raw.board);
+    return fitPair({
+      board: chosen ? raw.board! : DEFAULT.board,
       pieces: PIECE_SETS.some((s) => s.id === raw.pieces) ? raw.pieces! : DEFAULT.pieces,
       coords: typeof raw.coords === 'boolean' ? raw.coords : DEFAULT.coords,
       legal: typeof raw.legal === 'boolean' ? raw.legal : DEFAULT.legal,
       autoQueen: typeof raw.autoQueen === 'boolean' ? raw.autoQueen : DEFAULT.autoQueen,
       assist: typeof raw.assist === 'boolean' ? raw.assist : DEFAULT.assist,
-    };
+    }, chosen);
   } catch {
     return { ...DEFAULT };
   }
+}
+
+/** Sau khi nhận cài đặt từ tài khoản: chữa cặp bàn tối + quân hình (xem fitPair). */
+export function fitBoardToPieces(boardChosen: boolean): void {
+  const next = fitPair(current, boardChosen);
+  if (next.board !== current.board) setPref('board', next.board);
+  if (next.pieces !== current.pieces) setPref('pieces', next.pieces);
 }
 
 export function prefs(): Readonly<Prefs> {
@@ -159,7 +178,7 @@ function applyBoardTexture(id: BoardTheme): void {
     host.dataset.tex = key;
     const pat = (name: string) =>
       `<pattern id="${name}" patternUnits="userSpaceOnUse" width="50" height="50">` +
-      `<rect width="50" height="50" fill="${theme.dark}"/><circle cx="25" cy="25" r="1.6" fill="${theme.dots}"/></pattern>`;
+      `<rect class="mono-sq" width="50" height="50" fill="${theme.dark}"/><circle cx="25" cy="25" r="1.6" fill="${theme.dots}"/></pattern>`;
     host.innerHTML = `<svg width="0" height="0"><defs>${pat('tex-light')}${pat('tex-dark')}</defs></svg>`;
     return;
   }

@@ -275,6 +275,8 @@ export function boardSvg(o: BoardOptions): string {
         `<stop offset="55%" stop-color="var(--mark-check)" stop-opacity=".6"/>` +
         `<stop offset="100%" stop-color="var(--mark-check)" stop-opacity="0"/></radialGradient>`,
       `<circle cx="${cx}" cy="${cy}" r="${SQ * 0.62}" fill="url(#${uid}-check)"/>`,
+      // Chỉ hiện ở bàn Trắng đen (CSS): quân chữ là đĩa che gần hết quầng đỏ
+      `<circle class="check-ring" cx="${cx}" cy="${cy}" r="${SQ * 0.39}"/>`,
     );
   }
 

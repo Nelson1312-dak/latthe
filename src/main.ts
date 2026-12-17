@@ -28,7 +28,7 @@ import { handleWelcomeClick, welcomeDialog } from './ui/screens/welcome.ts';
 import { handleStatsClick, mountStats, refreshStats, stats } from './ui/screens/stats.ts';
 import { mountShared, sharedIdFromPath, sharedView } from './ui/screens/shared.ts';
 import { setSoundEnabled, soundEnabled } from './app/sound.ts';
-import { applyPrefs, BOARD_THEMES, PIECE_SETS, prefs, setPref, type BoardTheme, type PieceSet, type Prefs } from './app/prefs.ts';
+import { applyPrefs, BOARD_THEMES, fitBoardToPieces, PIECE_SETS, prefs, setPref, type BoardTheme, type PieceSet, type Prefs } from './app/prefs.ts';
 import { homeSide, mountHome, resetHome } from './ui/screens/home.ts';
 import { handlePlayClick, mountPlay, play, playBar, setBotLevel } from './ui/screens/play.ts';
 import { playBot } from './ui/screens/play-bot.ts';
@@ -222,6 +222,7 @@ function syncPrefsOnLogin(): void {
   if (!p) return pushPrefs();
   if (typeof p.board === 'string' && BOARD_THEMES.some((t) => t.id === p.board)) setPref('board', p.board as BoardTheme);
   if (typeof p.pieces === 'string' && PIECE_SETS.some((s) => s.id === p.pieces)) setPref('pieces', p.pieces as PieceSet);
+  fitBoardToPieces(typeof p.board === 'string' && BOARD_THEMES.some((t) => t.id === p.board));
   for (const k of ['coords', 'legal', 'autoQueen', 'assist'] as const) if (typeof p[k] === 'boolean') setPref(k, p[k]);
   if (p.theme === 'dark' || p.theme === 'light') applyTheme(p.theme);
   if (typeof p.sound === 'boolean') setSoundEnabled(p.sound);

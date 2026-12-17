@@ -148,7 +148,10 @@ export function playerStrip(o: PlayerOptions): string {
     ? `<img src="${esc(o.avatar)}" alt="" width="36" height="36">`
     : o.bot || o.ai
       ? pieceGlyph((o.side + 'n') as PieceCode, 'face-piece')
-      : o.you && o.name
+      : o.you && o.name && prefs().pieces === 'chu'
+        ? // Bộ Chữ cái: chữ "B", "N" cạnh bàn đọc thành quân Tượng, quân Mã. Dùng hình người.
+          `<span class="face-letter">${icon('nav-user', 20)}</span>`
+        : o.you && o.name
         ? `<span class="face-letter">${esc(o.name.trim()[0]?.toUpperCase() ?? '?')}</span>`
         : pieceGlyph((o.side + 'k') as PieceCode, 'face-piece');
   // Quân đã ăn nằm cùng hàng với tên như chess.com: một quân lẻ loi ở hàng thứ hai

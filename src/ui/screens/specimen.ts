@@ -179,9 +179,9 @@ export function specimen(): string {
       'Bàn cờ',
       'Ba chủ đề màu. Ô vừa đi, ô đang chọn, nước hợp lệ, Vua bị chiếu, mũi tên và huy hiệu xếp loại.',
       `<div class="spec-boards">
-        ${boardDemo('wood', 'Gỗ (mặc định)')}
+        ${boardDemo('mono', 'Trắng đen (mặc định)')}
+        ${boardDemo('wood', 'Gỗ')}
         ${boardDemo('green', 'Xanh')}
-        ${boardDemo('stone', 'Đá')}
       </div>
       <div class="spec-boards" style="margin-top:var(--s-4)">
         <div><p class="spec-board-label label">Đang chọn quân và nước hợp lệ</p>
