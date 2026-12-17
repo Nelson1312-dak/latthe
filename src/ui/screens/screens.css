@@ -1166,10 +1166,10 @@ button.log-row {
 .game-side .move-bar .btn-icon {
   width: auto;
 }
-/* Ba việc chính: icon to, có chữ ngay dưới — không phải đoán */
+/* Bốn việc chính (Gợi ý, Đi lại, Ván mới, Đầu hàng): icon to, có chữ ngay dưới — không phải đoán */
 .game-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--s-2);
 }
 .act {
@@ -1199,6 +1199,38 @@ button.log-row {
 }
 .act .icon {
   color: var(--text-2);
+}
+/* Ván mới, Đầu hàng là việc phụ (như Lichess): nút chữ thấp, không nền, để Gợi ý / Đi lại
+   nổi hơn và đáy cột không thành dãy ô xám giống hệt nhau */
+.act:is([data-act='new'], [data-act='resign']) {
+  min-height: 40px;
+  background: transparent;
+  border-bottom: 0;
+  color: var(--text-2);
+}
+.act:is([data-act='new'], [data-act='resign']):hover:not(:disabled) {
+  background: var(--bg-2);
+  color: var(--text-1);
+}
+/* Bài tập của ngày ở màn Ôn tập: căn trái như hàng Gợi ý phía trên, cả hai cỡ màn */
+.link-btn[data-daily] {
+  justify-content: flex-start;
+  padding-left: 0;
+}
+/* Đang đánh với máy: dòng đầu cột chỉ có thanh công cụ, nhóm icon dạt sang phải */
+.play-head.is-tools .toolbar {
+  flex: 1 1 auto;
+  width: auto;
+}
+.play-head.is-tools .tool-group:last-child {
+  margin-left: auto;
+}
+/* Tiêu đề cột phải trong ván ("Hai người"): một dòng, không bẻ */
+.play-head .head-meta {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .act.is-danger {
   color: var(--danger);
@@ -2204,10 +2236,6 @@ button.top-link {
   }
 }
 
-/* Bài tập của ngày chưa giải: vạch nhấn bên trái cho nổi giữa danh sách */
-.quick.is-due {
-  border-left: 0;
-}
 
 /* ---- Thử thách AI (bậc thang) ---- */
 .setup-label-note {
@@ -3125,7 +3153,8 @@ a.quick {
 /* Cài đặt: chọn bộ quân. Mỗi ô một ảnh Mã trắng + Vua đen của bộ đó. */
 .piece-opts {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* 9 bộ quân (thêm Chữ cái): 3 × 3, không thừa một ô lẻ */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s-1);
   margin-bottom: var(--s-3);
 }

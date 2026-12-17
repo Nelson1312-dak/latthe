@@ -665,7 +665,11 @@ a {
     padding-bottom: 0;
     scroll-padding-bottom: 80px;
   }
-  /* Nút việc trong ván: icon cạnh chữ, cao 40px, không phải ô vuông icon-trên-chữ */
+  /* Nút việc trong ván: icon cạnh chữ, cao 40px, không phải ô vuông icon-trên-chữ.
+     Bốn nút icon-cạnh-chữ không lọt một hàng 330px ("Đầu hàng" bị cắt): xếp 2 × 2. */
+  .game-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .game-actions .act {
     min-height: 40px;
     grid-auto-flow: column;
@@ -866,7 +870,9 @@ a {
   padding-top: var(--s-1);
 }
 .gb-act.is-arrow {
-  flex: 0 0 52px;
+  /* 40px rộng × 52px cao vẫn đủ chạm: nhường chỗ cho năm nút có chữ (thêm "Ván mới"),
+     không thì "Đầu hàng" bị cắt thành "Đầu hà…" ở màn 360px */
+  flex: 0 0 40px;
   color: var(--text-1);
 }
 .gb-act.is-arrow:disabled {
@@ -986,9 +992,9 @@ a {
 .gb-act.is-arrow {
   color: var(--text-2);
 }
-/* Cài đặt: 15 ô bàn cờ xếp 3 hàng 5 ô, không thừa một ô lẻ */
+/* Cài đặt: 16 ô bàn cờ (thêm Trắng đen) xếp 4 hàng 4 ô, không thừa một ô lẻ */
 .settings .swatches {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 /* ---- 42. Máy tính: cột phải màn Chơi/Sảnh dài hơn chỗ thì cuộn trong khung như

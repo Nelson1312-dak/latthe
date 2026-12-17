@@ -56,9 +56,9 @@ export function applyProfile(db: Db, user: User, patch: ProfilePatch): User {
 
 const BOARDS = new Set([
   'green', 'wood', 'blue', 'stone', 'walnut', 'olive', 'sand', 'teal', 'purple', 'coral',
-  'tex-wood', 'tex-rosewood', 'tex-marble', 'tex-slate', 'tex-book',
+  'tex-wood', 'tex-rosewood', 'tex-marble', 'tex-slate', 'tex-book', 'mono',
 ]);
-const PIECE_SETS = new Set(['merida', 'celtic', 'papercut', 'fantasy', 'spatial', 'chessnut', 'mpchess', 'cburnett']);
+const PIECE_SETS = new Set(['merida', 'celtic', 'papercut', 'fantasy', 'spatial', 'chessnut', 'mpchess', 'cburnett', 'chu']);
 
 /** Tuỳ chọn hiển thị: chỉ nhận đúng các khoá đã biết, bỏ hết phần lạ. */
 export function parsePrefs(body: Record<string, unknown>): Record<string, string | boolean> | string {

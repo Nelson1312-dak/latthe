@@ -96,6 +96,9 @@ let resigned: Side | null = null;
 /** Bấm "Đầu hàng" lần đầu chỉ hỏi lại; bấm lần nữa trong 3 giây mới tính. */
 let resignArmed = false;
 let resignTimer: ReturnType<typeof setTimeout> | null = null;
+/** "Ván mới" giữa ván: bấm lần đầu chỉ hỏi lại, như Đầu hàng (bấm nhầm mất cả ván đang hay). */
+let newArmed = false;
+let newTimer: ReturnType<typeof setTimeout> | null = null;
 /** Vừa chép PGN xong: đổi chữ trên nút một lúc cho biết là đã chép. */
 let copied = false;
 
@@ -224,6 +227,7 @@ function newGame(): void {
   hints = null;
   resigned = null;
   resignArmed = false;
+  newArmed = false;
   copied = false;
   dropReport();
   savedGameId = null;
@@ -292,12 +296,8 @@ function setupPanel(): string {
 
   return `<div class="setup">
       ${modeTabs()}
-      <div class="bot-card">
-        <span class="bot-face">${pieceGlyph('bn', 'bot-piece')}</span>
-        <span class="bot-text"><b>Máy ${l.name.toLowerCase()}</b><span>${l.hint}</span></span>
-      </div>
       <div class="setup-block">
-        <p class="setup-label">Độ khó</p>
+        <p class="setup-label">Độ khó <span class="setup-label-note">· ${l.hint}</span></p>
         <div class="lv-row" role="group" aria-label="Độ khó">${levels}</div>
       </div>
       <div class="setup-block">
@@ -335,6 +335,7 @@ function actionRow(): string {
         : act('flip', 'flip', 'Lật bàn')
     }
     ${act('undo', 'undo', 'Đi lại', { disabled: game.length === 0 || thinking })}
+    ${act('new', 'nav-play', newArmed ? 'Bỏ ván này?' : 'Ván mới', { danger: newArmed })}
     ${act('resign', 'resign', resignArmed ? 'Chắc chưa?' : 'Đầu hàng', { danger: resignArmed, disabled: game.length === 0 })}
   </div>`;
 }
@@ -413,25 +414,30 @@ function gameScreen(extraSide = ''): string {
   };
 
   return `<div class="screen">
-    <div class="screen-head play-head">
+    <div class="screen-head play-head${started && setup.mode === 'bot' ? ' is-tools' : ''}">
       <h1>Chơi</h1>
-      <span class="head-meta">${
+      ${
         // Chưa vào ván: chỉ ghi "Chơi" — hai nút Với máy / Với người ngay bên
-        // dưới đã nói rõ chế độ, ghi lại ở đây là thừa
-        !started
-          ? 'Chơi'
-          : setup.mode === 'human'
-            ? 'Hai người một máy'
-            : `Máy ${levelById(setup.level).name.toLowerCase()}`
-      }</span>
-      ${toolbar([
-        // Bàn cờ nổi: cửa sổ nhỏ chỉ có bàn cờ (máy tính; cả với máy lẫn với người)
-        iconButton('float', 'Bàn cờ nổi').replace('class="btn btn-icon"', 'class="btn btn-icon only-mouse"'),
-        iconButton('flip', 'Lật bàn cờ'),
-        ...(started && setup.mode === 'bot' ? [iconButton('coach', 'Trợ lý', { pressed: prefs().assist })] : []),
-        ...(started ? [iconButton('engine', 'Thanh đánh giá', { pressed: showEval })] : []),
-        iconButton('settings', 'Cài đặt'),
-      ])}
+        // dưới đã nói rõ chế độ, ghi lại ở đây là thừa.
+        // Đang đánh với máy: không tiêu đề (tên máy đã ở dòng người chơi trên bàn cờ);
+        // cả dòng là thanh công cụ: công tắc bên trái, nhóm icon bên phải (.is-tools).
+        started && setup.mode === 'bot'
+          ? ''
+          : `<span class="head-meta">${!started ? 'Chơi' : 'Hai người'}</span>`
+      }
+      ${toolbar(
+        // Hai công tắc hay dùng lúc tập mang chữ, không bắt đoán icon; bật thì nút
+        // đổi trạng thái nhấn (aria-pressed), như nút Trợ lý ở thanh đáy điện thoại.
+        // Mỗi công tắc một nhóm riêng: chung một nhóm thì trông như cặp tab "chọn một".
+        started && setup.mode === 'bot' ? [button({ label: 'Trợ lý', pressed: prefs().assist, title: 'Trợ lý' })] : [],
+        started ? [button({ label: 'Đánh giá', pressed: showEval, title: 'Thanh đánh giá' })] : [],
+        [
+          // Bàn cờ nổi: cửa sổ nhỏ chỉ có bàn cờ (máy tính; cả với máy lẫn với người)
+          iconButton('float', 'Bàn cờ nổi').replace('class="btn btn-icon"', 'class="btn btn-icon only-mouse"'),
+          iconButton('flip', 'Lật bàn cờ'),
+          iconButton('settings', 'Cài đặt'),
+        ],
+      )}
     </div>
 
     <div class="game">
@@ -445,7 +451,10 @@ function gameScreen(extraSide = ''): string {
           orientation,
           // Điện thoại và máy tính bảng không có dòng tiêu đề màn (xem .play-head):
           // nút Lật bàn chuyển xuống ngay cạnh tên mình, Cài đặt đã có trên thanh trên cùng.
-          `<span class="only-narrow">${iconButton('float', 'Bàn cờ nổi').replace('class="btn btn-icon"', 'class="btn btn-icon only-mouse"')}${iconButton('flip', 'Lật bàn cờ')}</span>`,
+          // Trợ lý (với máy, trong ván) cũng ở đây: thanh đáy bảy mục thì chữ dính nhau ở màn 360px.
+          `<span class="only-narrow">${
+            started && setup.mode === 'bot' ? button({ label: 'Trợ lý', pressed: prefs().assist, title: 'Trợ lý' }) : ''
+          }${iconButton('float', 'Bàn cờ nổi').replace('class="btn btn-icon"', 'class="btn btn-icon only-mouse"')}${iconButton('flip', 'Lật bàn cờ')}</span>`,
         )}
         ${started ? '' : quickStart()}
       </div>
@@ -553,7 +562,7 @@ function resultModal(result: Outcome): string {
 
 /**
  * Thanh điều khiển ván ở đáy màn điện thoại, thay thanh điều hướng trong lúc
- * đang đánh (như chess.com): hàng việc (Gợi ý, Đi lại, Trợ lý, Đầu hàng) và hàng
+ * đang đánh (như chess.com): hàng việc (Gợi ý, Đi lại, Ván mới, Đầu hàng) và hàng
  * tua nước to. Hết ván thì trả lại thanh điều hướng. Trên máy tính CSS ẩn đi.
  */
 export function playBar(): string {
@@ -574,7 +583,7 @@ export function playBar(): string {
           : act('flip', 'f-flip', 'Lật bàn')
       }
       ${act('undo', 'f-undo', 'Đi lại', { disabled: game.length === 0 || thinking })}
-      ${bot ? `<button class="gb-act" title="Trợ lý" aria-pressed="${prefs().assist}">${icon('nav-coach', 22)}<span>Trợ lý</span></button>` : ''}
+      ${act('new', 'nav-play', newArmed ? 'Bỏ ván?' : 'Ván mới', { danger: newArmed })}
       ${act('resign', 'f-flag', resignArmed ? 'Chắc chưa?' : 'Đầu hàng', { danger: resignArmed, disabled: game.length === 0 })}
       <button class="gb-act is-arrow" title="Lùi một nước" aria-label="Lùi một nước"${game.ply === 0 ? ' disabled' : ''}>${icon('f-prev', 26)}</button>
       <button class="gb-act is-arrow" title="Tiến một nước" aria-label="Tiến một nước"${game.atLive ? ' disabled' : ''}>${icon('f-next', 26)}</button>
@@ -1071,6 +1080,23 @@ function runAct(id: string, rerender: () => void): void {
     saved = false;
     hints = null;
     hintLevel = 0;
+  } else if (id === 'new') {
+    // Ván tập với máy: bỏ ván không tính thua, không lưu. Chưa đi nước nào hoặc
+    // đã hết ván thì khỏi hỏi lại.
+    const đangDở = game.length > 0 && !outcome();
+    if (đangDở && !newArmed) {
+      newArmed = true;
+      if (newTimer) clearTimeout(newTimer);
+      newTimer = setTimeout(() => {
+        newArmed = false;
+        rerender();
+      }, 3000);
+    } else {
+      newArmed = false;
+      if (newTimer) clearTimeout(newTimer);
+      newGame();
+      started = false;
+    }
   } else if (id === 'resign') {
     if (!resignArmed) {
       // Lần đầu chỉ hỏi lại: bấm nhầm một cái mà thua luôn thì rất ức

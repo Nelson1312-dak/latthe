@@ -21,7 +21,8 @@ export type BoardTheme =
   | 'tex-rosewood'
   | 'tex-marble'
   | 'tex-slate'
-  | 'tex-book';
+  | 'tex-book'
+  | 'mono';
 
 /**
  * Bộ quân (public/pieces/sets, dựng bằng scripts/build-pieces.mjs). Bộ nào cũng do
@@ -36,6 +37,8 @@ export const PIECE_SETS = [
   { id: 'chessnut', name: 'Chessnut', author: 'Alexis Luengas', license: 'Apache 2.0' },
   { id: 'mpchess', name: 'MPChess', author: 'Maxime Chupin', license: 'GPLv3+' },
   { id: 'cburnett', name: 'Cburnett', author: 'Colin M.L. Burnett', license: 'CC BY-SA 3.0' },
+  // Tự vẽ (scripts/build-letter-pieces.mjs): vòng tròn có chữ, đi cùng bàn Trắng đen
+  { id: 'chu', name: 'Chữ cái', author: 'Lật Cờ', license: 'GPL-3' },
 ] as const;
 export type PieceSet = (typeof PIECE_SETS)[number]['id'];
 
@@ -58,7 +61,15 @@ export interface Prefs {
  * cờ tô bằng ảnh vân sinh từ scripts/build-boards.mjs: một tấm cho cả bàn, nên vân
  * chạy liền qua các ô như bàn thật.
  */
-export const BOARD_THEMES: { id: BoardTheme; name: string; light: string; dark: string; tex?: [string, string] }[] = [
+export const BOARD_THEMES: {
+  id: BoardTheme;
+  name: string;
+  light: string;
+  dark: string;
+  tex?: [string, string];
+  /** Bàn một màu, mỗi ô một dấu chấm giữa (bàn cờ chữ, như sách và bàn tập). */
+  dots?: string;
+}[] = [
   { id: 'tex-wood', name: 'Gỗ thật', light: '#e3c796', dark: '#7b4f2f', tex: ['maple', 'walnut'] },
   { id: 'tex-rosewood', name: 'Hồng mộc', light: '#ead6ad', dark: '#6b3121', tex: ['boxwood', 'rosewood'] },
   { id: 'tex-marble', name: 'Cẩm thạch', light: '#e9e7e1', dark: '#4f7564', tex: ['marble-white', 'marble-green'] },
@@ -74,6 +85,8 @@ export const BOARD_THEMES: { id: BoardTheme; name: string; light: string; dark: 
   { id: 'teal', name: 'Ngọc', light: '#dce8e3', dark: '#5a8a7f' },
   { id: 'purple', name: 'Tím', light: '#e5e0ec', dark: '#81719f' },
   { id: 'coral', name: 'San hô', light: '#f0dfd2', dark: '#b97a63' },
+  // Trắng đen: nền than một màu, không kẻ ô sáng tối; ô trống có dấu chấm. Đi với bộ quân Chữ cái.
+  { id: 'mono', name: 'Trắng đen', light: '#2a2926', dark: '#2a2926', dots: '#4a4843' },
 ];
 
 // Mặc định giống chess.com: bàn xanh lá, có toạ độ, có chấm, hỏi khi phong cấp.
@@ -128,8 +141,28 @@ export function applyPrefs(): void {
  * ảnh của chủ đề đang dùng; bàn màu đặc thì gỡ đi.
  */
 function applyBoardTexture(id: BoardTheme): void {
-  const t = BOARD_THEMES.find((x) => x.id === id)?.tex;
+  const theme = BOARD_THEMES.find((x) => x.id === id);
+  const t = theme?.tex;
   let host = document.getElementById('board-tex');
+  // Bàn chấm: cùng chỗ cắm <pattern> như bàn có vân, mẫu là một ô 50x50 (cỡ ô của
+  // src/board/Board.ts) có chấm ở giữa, nên chấm rơi đúng tâm từng ô.
+  if (theme?.dots) {
+    const key = `dots/${theme.dark}/${theme.dots}`;
+    if (host?.dataset.tex === key) return;
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'board-tex';
+      host.setAttribute('aria-hidden', 'true');
+      host.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+      document.body.prepend(host);
+    }
+    host.dataset.tex = key;
+    const pat = (name: string) =>
+      `<pattern id="${name}" patternUnits="userSpaceOnUse" width="50" height="50">` +
+      `<rect width="50" height="50" fill="${theme.dark}"/><circle cx="25" cy="25" r="1.6" fill="${theme.dots}"/></pattern>`;
+    host.innerHTML = `<svg width="0" height="0"><defs>${pat('tex-light')}${pat('tex-dark')}</defs></svg>`;
+    return;
+  }
   if (!t) {
     host?.remove();
     return;

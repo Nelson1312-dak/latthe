@@ -143,7 +143,9 @@ function siteFooter(): string {
     `<a href="/chinh-sach-rieng-tu/">Quyền riêng tư</a>` +
     `</nav>` +
     `<p class="foot-note">${APP_NAME} là phần mềm tự do theo GPL-3. Engine Stockfish, ` +
-    `bộ quân ${bộQuân().name} của ${bộQuân().author} (${bộQuân().license}).</p>` +
+    (bộQuân().id === 'chu'
+      ? `bộ quân Chữ cái tự vẽ.</p>`
+      : `bộ quân ${bộQuân().name} của ${bộQuân().author} (${bộQuân().license}).</p>`) +
     `</footer>`
   );
 }
@@ -268,7 +270,9 @@ function settingsDialog(): string {
   const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
   // Ô mẫu: 2x2 ô cờ. Bàn có vân thì lấy đúng ảnh vân thu nhỏ.
   const ô = (x: number, y: number, light: boolean, t: (typeof BOARD_THEMES)[number]) =>
-    t.tex
+    t.dots
+      ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${t.dark}"/><circle cx="${x + 0.5}" cy="${y + 0.5}" r="0.07" fill="#8d8a83"/>`
+      : t.tex
       ? `<image href="/board/${t.tex[light ? 0 : 1]}.webp" x="${x}" y="${y}" width="1" height="1" preserveAspectRatio="none"/>`
       : `<rect x="${x}" y="${y}" width="1" height="1" fill="${light ? t.light : t.dark}"/>`;
   const swatch = BOARD_THEMES.map(
@@ -276,6 +280,8 @@ function settingsDialog(): string {
       `<button class="swatch${p.board === t.id ? ' is-active' : ''}" data-set-board="${t.id}" aria-pressed="${p.board === t.id}" title="${t.name}" aria-label="${t.name}">` +
       `<svg class="swatch-board" viewBox="0 0 2 2" width="44" height="44" aria-hidden="true" shape-rendering="crispEdges">` +
       ô(0, 0, true, t) + ô(1, 0, false, t) + ô(0, 1, false, t) + ô(1, 1, true, t) +
+      // Bàn Trắng đen trên nền tối của hộp gần như vô hình: viền mảnh quanh ô mẫu
+      (t.dots ? `<rect x="0.02" y="0.02" width="1.96" height="1.96" fill="none" stroke="#6b6862" stroke-width=".04"/>` : '') +
       `</svg><span>${t.name}</span></button>`,
   ).join('');
   const quân = PIECE_SETS.map(
@@ -630,7 +636,12 @@ document.addEventListener('click', (e) => {
 
   const bộ = el.closest<HTMLElement>('[data-set-pieces]');
   if (bộ) {
-    if (PIECE_SETS.some((s) => s.id === bộ.dataset.setPieces)) setPref('pieces', bộ.dataset.setPieces as PieceSet);
+    if (PIECE_SETS.some((s) => s.id === bộ.dataset.setPieces)) {
+      setPref('pieces', bộ.dataset.setPieces as PieceSet);
+      // Bàn Trắng đen chỉ hợp với bộ Chữ cái (quân hình màu đen chìm vào nền than):
+      // đổi sang bộ khác thì bàn về Xanh lá mặc định
+      if (prefs().board === 'mono' && prefs().pieces !== 'chu') setPref('board', 'green');
+    }
     pushPrefs();
     render();
     return;
@@ -640,7 +651,12 @@ document.addEventListener('click', (e) => {
     if (themed.dataset.setTheme) applyTheme(themed.dataset.setTheme as 'dark' | 'light');
     if (themed.dataset.setBoard) {
       // Trang mẫu thiết kế có bàn cờ mẫu riêng; ở mọi màn khác đây là tuỳ chọn của người chơi
-      if (BOARD_THEMES.some((t) => t.id === themed.dataset.setBoard)) setPref('board', themed.dataset.setBoard as BoardTheme);
+      if (BOARD_THEMES.some((t) => t.id === themed.dataset.setBoard)) {
+        setPref('board', themed.dataset.setBoard as BoardTheme);
+        // Bàn Trắng đen chỉ ra đúng kiểu bàn cờ chữ khi đi cùng bộ quân Chữ cái: chọn bàn là
+        // đổi luôn bộ quân (vẫn đổi lại được ngay phía trên, ở mục Bộ quân)
+        if (themed.dataset.setBoard === 'mono') setPref('pieces', 'chu');
+      }
       else document.documentElement.dataset.board = themed.dataset.setBoard;
     }
     pushPrefs();
@@ -685,12 +701,14 @@ document.addEventListener('click', (e) => {
   if (route() === 'hoc' && handleLearnClick(el)) return;
   if (route() === 'huan-luyen' && handleCoachClick(el, render)) return;
 
-  // Bài tập của ngày (dòng ở Sảnh): mở đúng bài đó ở màn Ôn tập
+  // Bài tập của ngày (nút ở màn Ôn tập): mở đúng bài đó
   if (el.closest('[data-daily]')) {
     const p = currentDaily()?.puzzle;
     if (p) {
       startDaily(p);
-      location.hash = '#/on-tap';
+      // Đang ở Ôn tập rồi thì đổi hash không có tác dụng: tự vẽ lại
+      if (route() === 'on-tap') render();
+      else location.hash = '#/on-tap';
     }
     return;
   }

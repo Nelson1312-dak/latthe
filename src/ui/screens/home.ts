@@ -1,12 +1,11 @@
 // Sảnh: vào là đánh được ngay.
 //
 // Sảnh dùng chung đúng bàn cờ của màn Chơi (`play()`), còn phần riêng của Sảnh
-// — việc hôm nay và sổ ván đã chơi — gắn xuống dưới cột phải. Trước đây Sảnh là
+// — trình độ, lỗi hay lặp và sổ ván đã chơi — gắn xuống dưới cột phải. Danh sách
+// "Hôm nay" đã bỏ cho màn Chơi gọn; Bài tập của ngày chuyển sang màn Ôn tập. Trước đây Sảnh là
 // một trang chữ riêng: muốn đánh phải bấm thêm một nhịp nữa mới thấy bàn cờ.
 
 import { classBadge, esc, notice, rule, sheet, sideGlyph, levelRow } from '../components/index.ts';
-import { currentDaily, loadDaily } from '../../app/daily.ts';
-import { icon, type IconName } from '../icons.ts';
 import { auth } from '../../app/session.ts';
 import { recentGames, type GameRow } from '../../app/games.ts';
 import { progress, type Progress } from '../../app/training.ts';
@@ -22,14 +21,7 @@ let tienDo: Progress | null = null;
 let coach: CoachData | null = null;
 let daHoi = false;
 
-let hỏiNgày = false;
-
 export function mountHome(rerender: () => void): void {
-  // Bài tập của ngày: cả khách cũng thấy
-  if (!hỏiNgày) {
-    hỏiNgày = true;
-    void loadDaily().then((d) => d && rerender());
-  }
   if (daHoi || !auth.user) return;
   daHoi = true;
   void Promise.all([recentGames(), progress(), loadCoach()]).then(([g, p, c]) => {
@@ -46,7 +38,6 @@ export function resetHome(): void {
   tienDo = null;
   coach = null;
   daHoi = false;
-  hỏiNgày = false;
 }
 
 function when(iso: string): string {
@@ -71,74 +62,10 @@ export const gameRow = (g: GameRow) => {
   </a>`;
 };
 
-/** Phần riêng của Sảnh, gắn xuống dưới cột phải của bàn cờ. */
-/**
- * Một dòng "việc nên làm": cả dòng bấm được, icon bên trái, mũi tên bên phải.
- *
- * Bản trước là hộp lồng trong hộp, câu chữ bị nút bấm ép xuống hai dòng, hai
- * bên còn thừa hai dải nền khác màu — trông như dựng dở.
- */
-/**
- * Dòng "Hôm nay" của Huấn luyện viên: đủ dữ liệu thì gợi ý đúng bài nên học
- * (kèm lý do: lỗi bạn hay lặp lại nhất); chưa đủ thì mời mở tab Huấn luyện viên.
- */
-function coachRow(): string {
-  const bài = coach?.lessons[0];
-  const lỗi = coach?.facts?.motifs[0];
-  if (bài) {
-    return quickRow(
-      `hoc?bai=${bài.id}`,
-      'coach',
-      `Nên học: ${bài.title}`,
-      lỗi ? `${lỗi.count} lần ${MOTIF_NAME[lỗi.kind]}` : '',
-    );
-  }
-  if (auth.user) return quickRow('huan-luyen', 'coach', 'Huấn luyện viên', '');
-  return quickRow('hoc', 'learn', 'Học chiến thuật', '');
-}
-
-function quickRow(go: string, name: IconName, title: string, note: string): string {
-  return (
-    `<button class="quick" data-go="${go}">` +
-    `<span class="quick-icon">${icon(name, 20)}</span>` +
-    `<span class="quick-text"><b>${title}</b>${note ? `<span>${note}</span>` : ''}</span>` +
-    `${icon('next', 16)}</button>`
-  );
-}
-
-/** Dòng "Bài tập của ngày": trạng thái hôm nay và chuỗi ngày. */
-function dailyRow(): string {
-  const d = currentDaily();
-  if (!d?.puzzle) return '';
-  const me = d.me;
-  const chuỗi = me?.streak ? ` · chuỗi ${me.streak} ngày` : '';
-  const ghi = !me?.done ? `chưa giải${chuỗi}` : me.correct ? `đã giải${chuỗi}` : 'chưa đúng, mai có bài mới';
-  return (
-    `<button class="quick${me?.done ? '' : ' is-due'}" data-daily>` +
-    `<span class="quick-icon">${icon(me?.done && me.correct ? 'check' : 'flame', 20)}</span>` +
-    `<span class="quick-text"><b>Bài tập của ngày</b><span>${ghi}</span></span>` +
-    `${icon('next', 16)}</button>`
-  );
-}
-
 export function homeSide(): string {
-  const due = tienDo?.the.due ?? 0;
   const u = auth.user;
 
   return `
-    ${rule('Hôm nay')}
-    <div class="quick-list">
-      ${dailyRow()}
-      ${quickRow(
-        'on-tap',
-        'cards',
-        due ? 'Ôn thẻ lỗi' : 'Luyện bài tập',
-        due ? `${due} thẻ đến hạn` : '',
-      )}
-      ${quickRow('ban', 'friends', 'Đấu với người', u ? `Elo ${u.gameRating}` : '')}
-      ${coachRow()}
-    </div>
-
     ${
       u
         ? `${rule('Trình độ của bạn')}

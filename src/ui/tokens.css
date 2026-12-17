@@ -242,6 +242,23 @@
   --coord-light: #e9e7e1;
   --coord-dark: #5e5f63;
 }
+/* Trắng đen (17/12/2026): nền than một màu, chấm giữa ô (pattern do src/app/prefs.ts cắm vào
+   trang). Toạ độ xám nhạt cho mọi ô vì không còn ô sáng/tối. */
+[data-board='mono'] {
+  --sq-light: url(#tex-light) #2a2926;
+  --sq-dark: url(#tex-dark) #2a2926;
+  --coord-light: #8d8a83;
+  --coord-dark: #8d8a83;
+  /* Vàng 42% trên nền than thành ô ô liu chói: ô vừa đi chỉ ấm lên một chút */
+  --mark-move: rgb(214 190 120 / 0.2);
+  --mark-select: rgb(214 190 120 / 0.34);
+  /* Chấm nước đi được: sáng, to hơn hẳn chấm trang trí (r 1.6, mờ) có sẵn ở mọi ô */
+  --mark-legal: rgb(243 241 234 / 0.45);
+}
+/* Bàn than nằm trên nền trang gần cùng màu: thêm mép mảnh để bàn vẫn là thứ nổi nhất */
+[data-board='mono'] svg.board {
+  outline: 1px solid #4a4843;
+}
 [data-board='tex-book'] {
   --sq-light: url(#tex-light) #f1ead9;
   --sq-dark: url(#tex-dark) #b7ae9c;

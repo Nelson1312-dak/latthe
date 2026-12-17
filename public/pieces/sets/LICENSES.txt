@@ -15,6 +15,7 @@ Hình vẽ của quân giữ nguyên, trừ một chỗ ở bộ merida: dải b
 - chessnut — Copyright 2015 Alexis Luengas — Apache License 2.0 (toàn văn: LICENSE-Apache-2.0.txt)
   Nguồn gốc: https://github.com/LexLuengas/chessnut-pieces
 - celtic, fantasy, spatial — Maurizio Monge — MIT (toàn văn bên dưới). Nguồn gốc: https://github.com/maurimo/chess-art
+- chu (Chữ cái) — Lật Cờ tự vẽ (vòng tròn có chữ, scripts/build-letter-pieces.mjs) — GPL-3 như mã nguồn Lật Cờ.
 - Logo của Lật Cờ (con Mã, id "brand-n", có trong mọi file bộ quân) là quân Mã của bộ cburnett — CC BY-SA 3.0.
 
 ----------------------------------------------------------------------

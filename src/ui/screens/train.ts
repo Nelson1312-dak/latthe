@@ -3,7 +3,7 @@
 // Thẻ lỗi quan trọng hơn bài tập chung: đó là chỗ bạn thật sự đã sai.
 
 import { boardSvg } from '../../board/Board.ts';
-import { answerDaily } from '../../app/daily.ts';
+import { answerDaily, currentDaily, loadDaily } from '../../app/daily.ts';
 import { BoardView } from '../../board/BoardView.ts';
 import { Game, type Side, type Square } from '../../../shared/chess.ts';
 import { playSound } from '../../app/sound.ts';
@@ -271,6 +271,20 @@ async function finish(correct: boolean, rerender: () => void): Promise<void> {
 
 /* ---------------- Vẽ màn hình ---------------- */
 
+/**
+ * Lối vào Bài tập của ngày, ở cuối cột phải màn Ôn tập (trước nằm trong danh sách
+ * "Hôm nay" của Sảnh). Chỉ hiện khi hôm nay chưa làm và không đang làm chính bài đó.
+ */
+function dailyLink(): string {
+  const d = currentDaily();
+  if (!d?.puzzle || d.me?.done || lesson || dailyId === d.puzzle.id || task?.puzzle?.id === d.puzzle.id) return '';
+  const chuỗi = d.me?.streak ? ` · giữ chuỗi ${d.me.streak} ngày` : '';
+  // Một dòng chữ bấm được như "Hai người một máy" ở bảng chơi: lối phụ, không tranh với Gợi ý
+  return `<button class="link-btn" data-daily>Bài tập của ngày${chuỗi}</button>`;
+}
+
+let hỏiNgày = false;
+
 export function train(): string {
   const head = `<div class="screen-head play-head">
     <h1>${lesson ? lesson.title : 'Ôn tập'}</h1>
@@ -394,8 +408,8 @@ export function train(): string {
                   : `Hãy nhìn con ${pieceOfSolution()}.`
               }</p>`
             : '',
+          dailyLink(),
         )}
-
       </div>
     </div>
   </div>`;
@@ -420,6 +434,11 @@ function pieceOfSolution(): string {
 /* ---------------- Gắn bàn cờ ---------------- */
 
 export function mountTrain(rerender: () => void): void {
+  // Bài tập của ngày: cả khách cũng thấy. Hỏi một lần, có thì vẽ lại một lần.
+  if (!hỏiNgày) {
+    hỏiNgày = true;
+    void loadDaily().then((d) => d?.puzzle && rerender());
+  }
   if (!loadedOnce) {
     loadedOnce = true;
     void loadNext(rerender);
