@@ -9,7 +9,7 @@ import { icon, type IconName } from '../icons.ts';
 import { CLASS_LABEL, CLASS_SYMBOL } from '../../board/Board.ts';
 import { formatScore, type MoveClass, type Score } from '../../../shared/winrate.ts';
 import type { PieceCode } from '../../../shared/fen.ts';
-import { prefs } from '../../app/prefs.ts';
+import { shownPrefs } from '../../app/prefs.ts';
 
 /** Thoát ký tự HTML cho chuỗi đến từ người dùng (tên người chơi, tên đối thủ…). */
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -17,7 +17,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 /** Quân cờ nhỏ lấy từ sprite, dùng trong ký hiệu nước đi và danh sách quân đã ăn. */
 export function pieceGlyph(code: PieceCode, cls = 'fig'): string {
   // Bộ Chữ cái: vòng chữ thu nhỏ không đọc được, giao diện dùng quân hình đi kèm sprite (ui-*)
-  const id = prefs().pieces === 'chu' ? `ui-${code}` : code;
+  const id = shownPrefs().pieces === 'chu' ? `ui-${code}` : code;
   return `<svg class="${cls}" viewBox="0 0 40 40" aria-hidden="true"><use href="#${id}"/></svg>`;
 }
 
@@ -43,7 +43,7 @@ const PIECE_WORD: Record<string, string> = { K: 'Vua', Q: 'Hậu', R: 'Xe', B: '
 export function figurine(san: string, side: 'w' | 'b'): string {
   const first = san[0];
   // Bộ Chữ cái: sổ nước đi viết chữ (Nf3) cho khớp với chữ trên bàn, như tuỳ chọn ký hiệu chữ của Lichess
-  if (prefs().pieces === 'chu') return `<span class="san">${esc(san)}</span>`;
+  if (shownPrefs().pieces === 'chu') return `<span class="san">${esc(san)}</span>`;
   if (!PIECE_WORD[first]) return `<span class="san">${esc(san)}</span>`; // tốt, nhập thành
   const code = (side + first.toLowerCase()) as PieceCode;
   return (
@@ -148,7 +148,7 @@ export function playerStrip(o: PlayerOptions): string {
     ? `<img src="${esc(o.avatar)}" alt="" width="36" height="36">`
     : o.bot || o.ai
       ? pieceGlyph((o.side + 'n') as PieceCode, 'face-piece')
-      : o.you && o.name && prefs().pieces === 'chu'
+      : o.you && o.name && shownPrefs().pieces === 'chu'
         ? // Bộ Chữ cái: chữ "B", "N" cạnh bàn đọc thành quân Tượng, quân Mã. Dùng hình người.
           `<span class="face-letter">${icon('nav-user', 20)}</span>`
         : o.you && o.name

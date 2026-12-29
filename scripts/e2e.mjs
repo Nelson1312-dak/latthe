@@ -147,6 +147,9 @@ async function lớpHọc() {
     // Đi đúng lời giải bài đầu bằng cách kéo quân thật; các bài sau bấm Xem lời giải (tính là sai)
     await h.locator('#board svg').waitFor();
     await h.waitForTimeout(400);
+    const mặtBàn = () =>
+      h.evaluate(() => `${document.getElementById('piece-sprite')?.dataset.set} ${document.documentElement.dataset.board}`);
+    const trongBài = await mặtBàn();
     const đen = puzzles[0].fen.split(' ')[1] === 'w'; // nước đầu là của đối phương
     const lật = (sq) => (đen ? String.fromCharCode(201 - sq.charCodeAt(0)) + (9 - Number(sq[1])) : sq);
     for (const m of puzzles[0].moves.filter((_, i) => i % 2 === 1)) {
@@ -165,6 +168,10 @@ async function lớpHọc() {
     }
     ghi('lớp học: làm hết bài thì báo xong', await h.getByText('đúng 1/5 bài ngay lần đầu').waitFor({ timeout: 5000 }).then(() => true).catch(() => false));
     await h.getByRole('link', { name: 'Về lớp' }).click();
+    await h.goto(`${GỐC}/#/on-tap`, { waitUntil: 'networkidle' });
+    const ngoàiLớp = await mặtBàn();
+    ghi('lớp học: bài của lớp dùng quân hình, ra ngoài thì về quân đã cài', trongBài === 'merida green' && ngoàiLớp === 'chu mono', `${trongBài} / ${ngoàiLớp}`);
+    await h.goto(`${GỐC}/#/vao-lop`);
     await h.getByRole('button', { name: 'Ra khỏi lớp trên máy này' }).click();
     await h.getByRole('button', { name: 'Ở lại' }).click();
     ghi('lớp học: ra khỏi lớp có hỏi lại, bấm Ở lại thì vẫn trong lớp', await h.getByText('đúng 1/5').isVisible());

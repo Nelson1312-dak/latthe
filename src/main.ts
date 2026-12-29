@@ -28,7 +28,7 @@ import { handleWelcomeClick, welcomeDialog } from './ui/screens/welcome.ts';
 import { handleStatsClick, mountStats, refreshStats, stats } from './ui/screens/stats.ts';
 import { mountShared, sharedIdFromPath, sharedView } from './ui/screens/shared.ts';
 import { setSoundEnabled, soundEnabled } from './app/sound.ts';
-import { applyPrefs, BOARD_THEMES, fitBoardToPieces, PIECE_SETS, prefs, setPref, type BoardTheme, type PieceSet, type Prefs } from './app/prefs.ts';
+import { applyPrefs, BOARD_THEMES, fitBoardToPieces, PIECE_SETS, pickLook, prefs, setClassLook, setPref, shownPrefs, type BoardTheme, type PieceSet, type Prefs } from './app/prefs.ts';
 import { homeSide, mountHome, resetHome } from './ui/screens/home.ts';
 import { handlePlayClick, mountPlay, play, playBar, setBotLevel } from './ui/screens/play.ts';
 import { playBot } from './ui/screens/play-bot.ts';
@@ -146,7 +146,7 @@ function siteHeader(current: string): string {
   );
 }
 
-const bộQuân = () => PIECE_SETS.find((s) => s.id === prefs().pieces) ?? PIECE_SETS[0];
+const bộQuân = () => PIECE_SETS.find((s) => s.id === shownPrefs().pieces) ?? PIECE_SETS[0];
 
 /**
  * Dòng chân trang. GPL-3 yêu cầu người nhận bản chạy phải được mời xem mã nguồn,
@@ -286,7 +286,7 @@ function toggleRow(key: string, label: string, note: string, on: boolean): strin
  * Lưu: người chơi thấy luôn bàn cờ đổi màu phía sau hộp.
  */
 function settingsDialog(): string {
-  const p = prefs();
+  const p = shownPrefs();
   const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
   // Ô mẫu: 2x2 ô cờ. Bàn có vân thì lấy đúng ảnh vân thu nhỏ.
   const ô = (x: number, y: number, light: boolean, t: (typeof BOARD_THEMES)[number]) =>
@@ -471,7 +471,7 @@ function render(): void {
 
   // Bài của lớp: #/on-tap?lop=<mã> (học sinh làm), ?chua=<bài> (thầy cô chữa). Để nguyên trên
   // địa chỉ, tải lại trang vẫn đúng bài. Đứng trước các lối mở bài khác vì nó dọn bài cũ.
-  syncClassRun(routeName() === 'on-tap' ? routeQuery() : null);
+  setClassLook(syncClassRun(routeName() === 'on-tap' ? routeQuery() : null));
 
   // Mở thẳng một bài học từ trang công khai: #/hoc?bai=<id>
   if (routeName() === 'hoc') {
@@ -667,7 +667,7 @@ document.addEventListener('click', (e) => {
   const bộ = el.closest<HTMLElement>('[data-set-pieces]');
   if (bộ) {
     if (PIECE_SETS.some((s) => s.id === bộ.dataset.setPieces)) {
-      setPref('pieces', bộ.dataset.setPieces as PieceSet);
+      pickLook('pieces', bộ.dataset.setPieces as PieceSet);
       // Bàn Trắng đen chỉ hợp với bộ Chữ cái (quân hình màu đen chìm vào nền than):
       // đổi sang bộ khác thì bàn về Xanh lá mặc định
       if (prefs().board === 'mono' && prefs().pieces !== 'chu') setPref('board', 'green');
@@ -682,7 +682,7 @@ document.addEventListener('click', (e) => {
     if (themed.dataset.setBoard) {
       // Trang mẫu thiết kế có bàn cờ mẫu riêng; ở mọi màn khác đây là tuỳ chọn của người chơi
       if (BOARD_THEMES.some((t) => t.id === themed.dataset.setBoard)) {
-        setPref('board', themed.dataset.setBoard as BoardTheme);
+        pickLook('board', themed.dataset.setBoard as BoardTheme);
         // Bàn Trắng đen chỉ ra đúng kiểu bàn cờ chữ khi đi cùng bộ quân Chữ cái: chọn bàn là
         // đổi luôn bộ quân (vẫn đổi lại được ngay phía trên, ở mục Bộ quân)
         if (themed.dataset.setBoard === 'mono') setPref('pieces', 'chu');

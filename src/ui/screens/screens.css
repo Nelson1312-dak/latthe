@@ -842,6 +842,21 @@ button.log-row {
 .task-answer {
   color: var(--text-1);
 }
+:root[data-theme='light'] .task-done.is-right {
+  color: var(--cls-best);
+}
+/* Nền tối: quân đen cỡ chữ chỉ còn viền xám, đặt lên ô sáng như Vua cạnh "Đen đi" */
+:root:not([data-theme='light']) .task-answer .fig {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin-right: 3px;
+  padding: 1px;
+  border-radius: 3px;
+  background: var(--face-light);
+  filter: none;
+  vertical-align: -5px;
+}
 
 /* ---------------- Bài học ---------------- */
 .lesson-list {

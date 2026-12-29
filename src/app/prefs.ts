@@ -135,6 +135,51 @@ export function prefs(): Readonly<Prefs> {
   return current;
 }
 
+/* ---------------- Quân hình cho bài của lớp ---------------- */
+
+// Trẻ 6–14 tuổi học trên quân thật, chưa quen K Q R B N. Khi làm bài của lớp mà máy đang để
+// bộ Chữ cái (mặc định của app) thì bàn cờ MƯỢN quân hình. Chỉ đổi cách hiện: cài đặt của
+// người dùng không bị ghi đè, rời bài là bàn cờ trở lại như cũ.
+const CLASS_LOOK = { board: 'green', pieces: 'merida' } as const;
+/** Người dùng tự chọn lại quân chữ ngay trong bài của lớp: tôn trọng, nhớ trên máy này. */
+const KEEP_LETTERS = 'lop-quan-chu';
+let classLook = false;
+
+const keepLetters = (): boolean => {
+  try {
+    return localStorage.getItem(KEEP_LETTERS) === '1';
+  } catch {
+    return false;
+  }
+};
+
+/** Bật khi đang mở một bài của lớp. Gọi trước mỗi lần vẽ. */
+export function setClassLook(on: boolean): void {
+  const next = on && !keepLetters();
+  if (next === classLook) return;
+  classLook = next;
+  applyPrefs();
+}
+
+/** Bàn cờ và bộ quân đang HIỆN; khác prefs() khi bài của lớp mượn quân hình. */
+export function shownPrefs(): Readonly<Prefs> {
+  return classLook && current.pieces === 'chu' ? { ...current, ...CLASS_LOOK } : current;
+}
+
+/** Người dùng tự chọn bàn cờ hoặc bộ quân trong Cài đặt: chọn trên cái đang thấy. */
+export function pickLook(key: 'board' | 'pieces', value: BoardTheme | PieceSet): void {
+  if (value === shownPrefs()[key]) return; // bấm lại đúng ô đang chọn: không đổi gì
+  if (classLook && (value === 'chu' || value === 'mono')) {
+    classLook = false;
+    try {
+      localStorage.setItem(KEEP_LETTERS, '1');
+    } catch {
+      /* chế độ riêng tư: không nhớ được */
+    }
+  } else current = shownPrefs();
+  setPref(key, value as never);
+}
+
 export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void {
   current = { ...current, [key]: value };
   try {
@@ -148,10 +193,11 @@ export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void {
 /** Đặt tuỳ chọn hiển thị lên <html> để CSS dùng. */
 export function applyPrefs(): void {
   const d = document.documentElement.dataset;
-  d.board = current.board;
-  applyBoardTexture(current.board);
-  setDiscPieces(current.pieces === 'chu');
-  void loadPieces(current.pieces).catch((err) => console.error(err));
+  const { board, pieces } = shownPrefs();
+  d.board = board;
+  applyBoardTexture(board);
+  setDiscPieces(pieces === 'chu');
+  void loadPieces(pieces).catch((err) => console.error(err));
   d.coords = current.coords ? 'on' : 'off';
   d.legal = current.legal ? 'on' : 'off';
 }

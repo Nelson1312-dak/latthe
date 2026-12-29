@@ -384,6 +384,9 @@ cửa sổ. Hai quy tắc:
 - **Bộ quân dùng nguyên bản cburnett, nét gốc 1.5.** Đã thử làm dày lên 2.1 cho "nét
   căng": phóng to 2× thì đậm và rõ thật, nhưng ở cỡ thật (ô ~74px) các chi tiết dính
   vào nhau, Xe mất khe, Mã bết. Chọn độ dày nét phải nhìn ở đúng cỡ sẽ dùng.
+- **Bài của lớp mượn quân hình.** Mặc định của app là bộ Chữ cái, nhưng trẻ 6–14 tuổi học trên
+  quân thật. Màn làm bài của lớp (và bài thầy cô mở để chữa) hiện Merida trên bàn Xanh lá nếu
+  máy đang để bộ Chữ cái; cài đặt không bị ghi đè (`setClassLook` trong `src/app/prefs.ts`).
 - **Bàn cờ liền mép, không khung.** chess.com để ô cờ chạy thẳng ra rìa; thêm viền
   quanh bàn chỉ làm nó trông nhỏ lại.
 - **Thanh người chơi xếp như chess.com**: ảnh đại diện bên trái (không có ảnh thì vẽ

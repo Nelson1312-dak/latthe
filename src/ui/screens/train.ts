@@ -5,6 +5,8 @@
 import { boardSvg, type Arrow } from '../../board/Board.ts';
 import { answerDaily, currentDaily, loadDaily } from '../../app/daily.ts';
 import { BoardView } from '../../board/BoardView.ts';
+import { loadPieces } from '../../board/sprite.ts';
+import { shownPrefs } from '../../app/prefs.ts';
 import { Game, type Side, type Square } from '../../../shared/chess.ts';
 import { playSound } from '../../app/sound.ts';
 import { auth } from '../../app/session.ts';
@@ -89,12 +91,12 @@ interface ClassRun {
 }
 let classRun: ClassRun | null = null;
 
-/** Gọi trước mỗi lần vẽ, với phần ?... của địa chỉ (null: không ở màn Ôn tập). */
-export function syncClassRun(q: URLSearchParams | null): void {
+/** Gọi trước mỗi lần vẽ, với phần ?... của địa chỉ (null: không ở màn Ôn tập). Trả về: có đang mở bài của lớp không. */
+export function syncClassRun(q: URLSearchParams | null): boolean {
   const id = Number(q?.get('lop')) || 0;
   const chữa = q?.get('chua') ?? '';
   const key = chữa ? `chua:${chữa}` : id ? `lop:${id}` : '';
-  if ((classRun?.key ?? '') === key) return;
+  if ((classRun?.key ?? '') === key) return Boolean(key);
   classRun = null;
   if (key) {
     classRun = { key, id, theme: '', count: 0, done: 0, puzzles: null, back: '#/vao-lop' };
@@ -112,6 +114,7 @@ export function syncClassRun(q: URLSearchParams | null): void {
   queue = [];
   loadedOnce = false;
   phase = 'loading';
+  return Boolean(key);
 }
 
 /** Bắt đầu một bài học; màn Ôn tập sẽ chạy bài tập của bài đó. */
@@ -232,6 +235,8 @@ async function loadClassPuzzle(run: ClassRun, rerender: () => void): Promise<voi
   } catch (e) {
     run.error = (e as Error).message;
   }
+  // Mạng chậm: chờ quân hình về rồi mới bày bàn, khỏi hiện quân chữ một lúc hoặc bàn trống
+  await loadPieces(shownPrefs().pieces).catch(() => {});
   if (classRun !== run) return; // đã sang việc khác trong lúc chờ
   const p = run.error ? undefined : run.puzzles?.shift();
   if (p) openPuzzle(p, run.review?.label ?? `${themeName(run.theme)} · bài ${run.done + 1}/${run.count}`);
@@ -530,7 +535,10 @@ export function train(): string {
 
 function solutionArrow(): Arrow[] {
   const uci = task?.solution[task.step];
-  return uci ? [{ from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square }] : [];
+  if (!uci) return [];
+  // Bài của lớp trên bàn Xanh lá: mũi tên xanh lá chìm vào ô tối (tương phản 1,1), dùng màu lam
+  const lam = classRun && shownPrefs().board === 'green';
+  return [{ from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square, ...(lam ? { brush: 'b' as const } : {}) }];
 }
 
 /** Ký hiệu nước đúng, tính từ thế cờ hiện tại của bài. */
