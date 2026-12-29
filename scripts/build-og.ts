@@ -14,6 +14,8 @@ import { chromium } from 'playwright';
 import { Chess } from 'chess.js';
 import { boardSvg } from '../src/board/Board.ts';
 import type { Square } from '../shared/fen.ts';
+import { isWeak, tally } from '../shared/classes.ts';
+import { sampleClass } from '../src/training/sample-class.ts';
 
 const HASHES = 'scripts/seo/og-hash.json';
 const hashes: Record<string, string> = existsSync(HASHES) ? JSON.parse(readFileSync(HASHES, 'utf8')) : {};
@@ -166,10 +168,72 @@ function homeCard(): string {
 </div>
 </body></html>`;
 }
-const homeHash = createHash('sha1').update(`home-v1|${bộQuân}|${homeCard()}`).digest('hex').slice(0, 16);
-const cầnVẽNhà = hashes['public/og.png'] !== homeHash || !existsSync('public/og.png');
 
-if (jobs.length || cầnVẽNhà) {
+// ---------------------------------------------------------------- Lớp học cờ
+// /lop-mau (gửi thầy cô): đúng bảng kết quả của lớp mẫu trong app, vì đó là thứ thầy cô nhận được.
+function classCard(): string {
+  const c = sampleClass();
+  const cột = [2, 3, 1].map((id) => c.tasks.find((t) => t.id === id)!);
+  const TÊN: Record<string, string> = { pin: 'Ghim quân', fork: 'Đòn đôi', backRankMate: 'Hàng cuối' };
+  const hàng = c.students.slice(0, 6).map((s) => {
+    const ô = cột.map((t) => {
+      const x = tally(c, s.id, t.id);
+      return x.done ? `<td class="${isWeak(x) ? 'weak' : ''}">${x.correct}/${t.puzzles.length}</td>` : '<td class="none">chưa làm</td>';
+    });
+    return `<tr><th>${s.name}</th>${ô.join('')}</tr>`;
+  });
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<style>${fonts}
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1200px; height: 630px; background: #262421; color: #fff; font-family: 'IBM Plex Sans', sans-serif; display: flex; gap: 60px; padding: 46px 56px 46px 48px; overflow: hidden; }
+  table { width: 640px; flex: none; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 32px; }
+  th, td { height: 76px; border-bottom: 1px solid #45423d; text-align: right; font-weight: 400; white-space: nowrap; }
+  thead th { font-size: 28px; color: #c9c8c6; }
+  th:first-child { text-align: left; }
+  .weak { color: #f07a6d; font-weight: 600; }
+  .none { color: #a7a5a3; font-size: 28px; }
+  .side { display: flex; flex-direction: column; justify-content: space-between; padding: 6px 0; }
+  .brand { display: flex; align-items: center; gap: 14px; font-size: 32px; font-weight: 600; }
+  .brand svg { width: 48px; height: 48px; }
+  h1 { font-size: 50px; line-height: 1.14; font-weight: 600; text-wrap: balance; }
+  .site { font-size: 28px; color: #a7a5a3; }
+</style></head><body>
+<div aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">${sprite}</div>
+<table><thead><tr><th>Học sinh</th>${cột.map((t) => `<th>${TÊN[t.theme]}</th>`).join('')}</tr></thead><tbody>${hàng.join('')}</tbody></table>
+<div class="side">
+  <div class="brand"><svg viewBox="0 0 40 40"><use href="#brand-n"/></svg>Lật Cờ</div>
+  <h1>Giao bài cờ vua, biết từng em yếu chỗ nào</h1>
+  <p class="site">latbai.vn</p>
+</div>
+</body></html>`;
+}
+
+// /vao-lop (thầy cô gửi học sinh): một bài thật trong kho (35zSM, Đen đi, chiếu hết 1 nước)
+const joinCard = () =>
+  card({
+    file: '',
+    out: '',
+    hash: '',
+    kicker: 'Bài tập thầy cô giao',
+    title: 'Vào lớp học cờ',
+    board: boardSvg({
+      fen: 'r4r2/p5k1/2q2b2/1p3p1Q/3p4/PP1P3p/R1PN1PP1/4R2K b - - 1 30',
+      orientation: 'b',
+      lastMove: ['d1', 'h5'] as [Square, Square],
+      coordinates: false,
+      label: 'Đen đi, chiếu hết sau 1 nước',
+    }),
+  });
+
+const chung = [
+  { out: 'public/og.png', html: homeCard(), hash: createHash('sha1').update(`home-v1|${bộQuân}|${homeCard()}`).digest('hex').slice(0, 16) },
+  ...(['og-lop', 'og-vao-lop'] as const).map((n) => {
+    const html = n === 'og-lop' ? classCard() : joinCard();
+    return { out: `public/${n}.png`, html, hash: createHash('sha1').update(html).digest('hex').slice(0, 16) };
+  }),
+].filter((x) => hashes[x.out] !== x.hash || !existsSync(x.out));
+
+if (jobs.length || chung.length) {
   mkdirSync('public/og', { recursive: true });
   const tmp = 'public/og/_ve.html';
   const browser = await chromium.launch();
@@ -186,13 +250,13 @@ if (jobs.length || cầnVẽNhà) {
       hashes[j.out] = j.hash;
       console.log(`og: ${j.out}`);
     }
-    if (cầnVẽNhà) {
-      writeFileSync(tmp, homeCard());
+    for (const x of chung) {
+      writeFileSync(tmp, x.html);
       await p.goto(pathToFileURL(resolve(tmp)).href, { waitUntil: 'load' });
       await p.evaluate(() => document.fonts.ready);
-      await p.screenshot({ path: 'public/og.png', type: 'png' });
-      hashes['public/og.png'] = homeHash;
-      console.log('og: public/og.png');
+      await p.screenshot({ path: x.out, type: 'png' });
+      hashes[x.out] = x.hash;
+      console.log(`og: ${x.out}`);
     }
   } finally {
     await browser.close();

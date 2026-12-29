@@ -88,6 +88,22 @@
       "destination": "/meo-choi-co-vua/index.html"
     },
     {
+      "source": "/vao-lop",
+      "destination": "/vao-lop/index.html"
+    },
+    {
+      "source": "/vao-lop/",
+      "destination": "/vao-lop/index.html"
+    },
+    {
+      "source": "/lop-mau",
+      "destination": "/lop-mau/index.html"
+    },
+    {
+      "source": "/lop-mau/",
+      "destination": "/lop-mau/index.html"
+    },
+    {
       "source": "/van/:id",
       "destination": "/index.html"
     },

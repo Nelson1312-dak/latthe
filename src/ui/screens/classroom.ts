@@ -1,6 +1,7 @@
 // Lớp học cờ, phía thầy cô: #/lop (các lớp), #/lop?id=3 (một lớp), #/lop?id=3&hs=7 (một em),
 // #/lop?id=mau (lớp mẫu, xem không cần đăng nhập).
 
+import { copyText } from '../../app/copy.ts';
 import { auth } from '../../app/session.ts';
 import {
   getClass,
@@ -119,7 +120,7 @@ const day = (iso: string) => {
   return `${Number(d)}/${Number(m)}`;
 };
 const ratio = (t: Tally) => `${t.correct}/${t.done}`;
-const joinLink = (code: string) => `${location.origin}/#/vao-lop?ma=${code}`;
+const joinLink = (code: string) => `${location.origin}/vao-lop/?ma=${code}`;
 const back = (href: string, label: string) => `<a class="rule-link class-link" href="${href}">${label}</a>`;
 const copyButton = (what: string, label: string, kind = 'secondary') =>
   `<button class="btn btn-${kind}" data-copy="${what}"><span>${copied === what ? 'Đã chép' : label}</span></button>`;
@@ -148,7 +149,7 @@ function intro(): string {
     <p class="prose">Dành cho thầy cô dạy cờ vua. Tạo lớp, giao bài theo chủ đề, rồi xem cả lớp và từng em đang yếu chỗ nào.
       Học sinh vào lớp bằng mã và biệt danh, không cần tài khoản hay email. Miễn phí.</p>
     <p><a class="btn btn-secondary" href="#/lop?id=${SAMPLE}"><span>Xem lớp mẫu</span></a></p>
-    ${auth.offline ? notice('Máy chủ đang nghỉ, tạm chưa đăng nhập được.') : `<p class="prose">Đăng nhập để tạo lớp:</p><div class="google-btn google-slot"></div>`}
+    ${auth.offline ? notice('Máy chủ đang nghỉ, tạm chưa đăng nhập được.') : `<p class="prose">Đăng nhập để tạo lớp.</p><div class="google-btn google-slot"></div>`}
     <p id="login-error" class="notice notice-danger" hidden></p>
     <p class="muted">Em là học sinh? <a class="class-link" href="#/vao-lop">Vào lớp bằng mã</a></p>
   </div>`;
@@ -364,20 +365,17 @@ export function handleClassroomClick(el: HTMLElement, rerender: () => void): boo
       what === 'invite'
         ? `Vào lớp ${detail.name}: mở ${joinLink(detail.code)} rồi gõ biệt danh. Mã lớp: ${detail.code}`
         : parentReport(detail, Number(routeQuery().get('hs')), themeName);
-    void navigator.clipboard
-      ?.writeText(text)
-      .then(() => {
+    void copyText(text).then((ok) => {
+      if (!ok) error = 'Trình duyệt không cho chép. Bôi đen rồi chép tay giúp.';
+      else {
         copied = what;
-        rerender();
         setTimeout(() => {
           copied = null;
           if (location.hash.startsWith('#/lop')) document.querySelector(`[data-copy="${what}"] span`)?.replaceChildren(what === 'invite' ? 'Chép lời mời' : 'Chép báo cáo');
         }, 2000);
-      })
-      .catch(() => {
-        error = 'Trình duyệt không cho chép. Bôi đen rồi chép tay giúp.';
-        rerender();
-      });
+      }
+      rerender();
+    });
     return true;
   }
   const label = el.closest('button')?.textContent?.trim() ?? '';

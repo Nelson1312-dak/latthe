@@ -561,7 +561,7 @@ function pieceOfSolution(): string {
 
 export function mountTrain(rerender: () => void): void {
   // Bài tập của ngày: cả khách cũng thấy. Hỏi một lần, có thì vẽ lại một lần.
-  if (!hỏiNgày) {
+  if (!hỏiNgày && !classRun) {
     hỏiNgày = true;
     void loadDaily().then((d) => d?.puzzle && rerender());
   }

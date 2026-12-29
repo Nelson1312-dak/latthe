@@ -4,6 +4,7 @@
 // được bàn cờ và bảng chấm. Ảnh: vẽ ngay trong trình duyệt bằng canvas —
 // không gửi gì đi đâu.
 
+import { copyText } from './copy.ts';
 import type { ReviewResult } from '../analysis/review.ts';
 import type { MoveClass } from '../../shared/winrate.ts';
 
@@ -54,17 +55,14 @@ export async function createShareLink(pgn: string, review: ReviewResult, meta: S
 
 export async function copyShareLink(rerender: () => void): Promise<void> {
   if (!state?.url) return;
-  try {
-    await navigator.clipboard.writeText(state.url);
-    state.copied = true;
+  // Không chép được thì người dùng tự bôi đen ô link
+  if (!(await copyText(state.url)) || !state) return;
+  state.copied = true;
+  rerender();
+  setTimeout(() => {
+    if (state) state.copied = false;
     rerender();
-    setTimeout(() => {
-      if (state) state.copied = false;
-      rerender();
-    }, 2000);
-  } catch {
-    /* trình duyệt không cho chép: người dùng tự bôi đen ô link */
-  }
+  }, 2000);
 }
 
 /* ---------------- Ảnh tóm tắt ---------------- */

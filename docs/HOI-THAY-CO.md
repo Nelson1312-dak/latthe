@@ -12,7 +12,7 @@ Gửi riêng từng người, đổi phần trong ngoặc vuông.
 > mã lớp và biệt danh, không cần tài khoản.
 >
 > Lớp mẫu đây ạ, bấm vào xem luôn, không phải đăng nhập:
-> https://latbai.vn/#/lop?id=mau
+> https://latbai.vn/lop-mau
 >
 > [Thầy/Cô] cho em hỏi 10 phút xem ngoài lớp thật thì có dùng được không ạ? Chê thẳng giúp em cũng quý.
 

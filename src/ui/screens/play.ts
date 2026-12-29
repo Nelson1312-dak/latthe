@@ -2,6 +2,7 @@
 // Engine chạy trong Web Worker ở máy người chơi, nên giao diện không bị đứng
 // trong lúc máy nghĩ.
 
+import { copyText } from '../../app/copy.ts';
 import { BoardView, PIECE_SLIDE_MS } from '../../board/BoardView.ts';
 import { endBadgesFor } from '../../board/Board.ts';
 import { ownsSquare, premoveDests } from '../../../shared/premove.ts';
@@ -1214,7 +1215,8 @@ function runAct(id: string, rerender: () => void): void {
       void storeGame(rerender);
     }
   } else if (id === 'pgn') {
-    void navigator.clipboard?.writeText(game.pgn()).then(() => {
+    void copyText(game.pgn()).then((ok) => {
+      if (!ok) return;
       copied = true;
       rerender();
       setTimeout(() => {

@@ -564,6 +564,27 @@
   min-height: 44px;
   margin-bottom: var(--s-3);
 }
+/* Mở trong Zalo, Messenger: chỉ cách sang trình duyệt của máy, đứng ngay trên nút Google */
+.in-app {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-2);
+  max-width: 60ch;
+  margin-bottom: var(--s-3);
+  font-size: var(--fs-md);
+  line-height: 1.55;
+}
+.in-app .field {
+  width: 100%;
+}
+/* Khung cha đã có gap */
+.gate .in-app,
+.setup .in-app {
+  margin-bottom: 0;
+}
+.gate .dialog-body > p {
+  font-size: var(--fs-md);
+}
 @media (max-width: 767px) {
   .account-cols {
     grid-template-columns: 1fr;

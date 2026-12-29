@@ -53,6 +53,9 @@ const TRANG_TĨNH = [
   '/choi-co-vua-voi-may',
   '/choi-co-vua-online',
   '/meo-choi-co-vua',
+  // Trang trung gian của Lớp học cờ: có lời giới thiệu riêng khi dán vào Zalo (public/mo-app.js)
+  '/vao-lop',
+  '/lop-mau',
 ];
 // Mục có trang con /<mục>/<tên>/ (scripts/build-guides.ts, build-topics.ts, build-puzzles.ts)
 const CÓ_TRANG_CON = ['/khai-cuoc', '/bai-tap-co-vua', '/bay-khai-cuoc', '/tan-cuoc'];

@@ -39,6 +39,8 @@ import { handleOnlineClick, hasLiveGame, leaveOnline, markOnlineEndSeen, miniOnl
 import { playMode, setPlayMode } from './app/playmode.ts';
 import { live } from './app/live.ts';
 import { routeName, routeQuery } from './app/route.ts';
+import { inAppBrowser } from './app/in-app.ts';
+import { copyText } from './app/copy.ts';
 import { LESSONS } from './training/lessons.ts';
 import { canInstall, initPwa, installApp, iosHint } from './app/pwa.ts';
 import { IS_MINI, MINI_MODE, closeMini, fitMiniWindow, miniOpen, openMini, saveHandoff, takeHandoff } from './app/mini.ts';
@@ -546,10 +548,27 @@ function render(): void {
   snapBoards(app);
   // Nút Google ở bất cứ chỗ nào có chỗ cho nó: trang Đăng nhập, hộp mời đăng nhập
   if (!auth.user && !auth.offline) {
+    const nhúng = inAppBrowser();
     for (const slot of document.querySelectorAll<HTMLElement>('.google-slot')) {
+      if (nhúng) slot.insertAdjacentHTML('beforebegin', inAppNote(nhúng, slot));
       void renderGoogleButton(slot, showLoginError);
     }
   }
+}
+
+/**
+ * Mở từ Zalo, Messenger...: Google có thể chặn đăng nhập, chỉ cách sang trình duyệt của máy.
+ * Riêng hộp mời lưu ván thì không: ván chỉ nằm trong trang đang mở, sang chỗ khác là mất.
+ */
+function inAppNote(app: string, slot: HTMLElement): string {
+  const chặn = `Google có thể chặn đăng nhập trong ${app}.`;
+  if (slot.closest('.gate')) return `<p class="in-app">${chặn} Không vào được thì đóng hộp này và bấm Sao chép PGN để giữ ván.</p>`;
+  const chỗ = app === 'Zalo' ? 'ở góc trên' : 'ở góc màn hình';
+  return (
+    `<div class="in-app"><p>${chặn} Bấm dấu ⋯ ${chỗ}, chọn mở bằng trình duyệt.</p>` +
+    `<button class="btn btn-secondary" data-copy-here><span>Chép link trang này</span></button>` +
+    `<p class="muted">Không thấy mục đó thì chép link, dán vào Chrome hoặc Safari.</p></div>`
+  );
 }
 
 function showLoginError(msg: string): void {
@@ -616,6 +635,18 @@ document.addEventListener('click', (e) => {
     })
   )
     return;
+
+  const chépLink = el.closest<HTMLElement>('[data-copy-here]');
+  if (chépLink) {
+    void copyText(location.href).then((ok) => {
+      if (ok) chépLink.querySelector('span')!.replaceChildren('Đã chép');
+      else if (!document.querySelector('.in-app input')) {
+        chépLink.insertAdjacentHTML('afterend', `<input class="field" readonly aria-label="Link trang này" value="${esc(location.href)}">`);
+        document.querySelector<HTMLInputElement>('.in-app input')!.select();
+      }
+    });
+    return;
+  }
 
   if (route() === 'lop' && handleClassroomClick(el, render)) return;
   if (route() === 'vao-lop' && handleStudentClick(el, render)) return;
@@ -899,6 +930,10 @@ if (IS_MINI) {
     if (settingsOpen) render();
   });
 }
+// Link lớp học /vao-lop/?ma=..., /lop-mau/ là trang tĩnh trong public/ (mo-app.js chuyển vào
+// app). Khi trả về vỏ app thay vì trang đó (service worker lúc mạng yếu, máy thử) thì tự chuyển.
+const lốiTắt = /^\/(vao-lop|lop-mau)\/?$/.exec(location.pathname)?.[1];
+if (lốiTắt) location.replace(lốiTắt === 'lop-mau' ? '/#/lop?id=mau' : `/#/vao-lop${location.search}`);
 render();
 void loadMe();
 if (!IS_MINI) {
@@ -906,6 +941,8 @@ if (!IS_MINI) {
   // Đang ở mục nào (cho bảng Thống kê trực tiếp): ván online tính riêng
   startPresence(() => {
     const r = route();
+    // Học sinh làm bài của lớp: cả lớp mở cùng lúc, 45 giây báo một lần thì hết hạn mức ngrok
+    if (r === 'vao-lop' || (r === 'on-tap' && routeQuery().has('lop'))) return null;
     if (r === '' || r === 'choi') return onlineView() || playMode() === 'online' ? 'online' : 'choi';
     return r;
   });

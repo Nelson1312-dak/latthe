@@ -658,7 +658,7 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string): Pro
 
   if (path === '/api/student/join' && method === 'POST') {
     // Cả lớp có thể chung một mạng trường nên trần theo địa chỉ để rộng; trần chung chặn dò mã
-    if (quáGiới(req, 'join', 120, 600_000) || quáGiớiChung('join', 600, 600_000))
+    if (quáGiới(req, 'vao-lop', 120, 600_000) || quáGiớiChung('vao-lop', 600, 600_000))
       return json(res, 429, { error: 'Nhiều lượt vào quá, thử lại sau vài phút.' });
     const body = await readJson(req, 1024).catch(() => ({}) as Record<string, unknown>);
     const r = joinClass(db, body.code, body.name);

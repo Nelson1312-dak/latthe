@@ -127,6 +127,9 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, dừngHết
 
 /* ---------------- Kiểm sức khoẻ ---------------- */
 
+/** Mã lỗi ngrok lần kiểm gần nhất (ERR_NGROK_727: hết lượt gọi của tháng, 725: hết dung lượng). */
+let lỗiNgrok = null;
+
 async function khoẻ(url) {
   try {
     const r = await fetch(url, {
@@ -134,7 +137,9 @@ async function khoẻ(url) {
       // Đi qua ngrok miễn phí thì phải có header này, không thì nhận về trang cảnh báo
       headers: { 'ngrok-skip-browser-warning': '1' },
     });
-    return r.ok && (await r.text()).includes('"ok":true');
+    const chữ = await r.text();
+    lỗiNgrok = r.ok ? null : (/ERR_NGROK_\d+/.exec(chữ)?.[0] ?? null);
+    return r.ok && chữ.includes('"ok":true');
   } catch {
     return false;
   }
@@ -206,6 +211,12 @@ if (chọn === 'none') {
 
 // Mỗi phút kiểm một lần. Hỏng 3 lần liền mới ra tay, để một lần mạng chập
 // chờn không làm khởi động lại vô cớ. Chờ 90 giây đầu cho mọi thứ lên hẳn.
+//
+// Trong máy thì kiểm mỗi phút. Vòng qua ngrok thì 15 phút một lần: gói miễn phí chỉ cho 20.000
+// lượt gọi mỗi tháng, kiểm mỗi phút là riêng việc này đã hết hơn 43.000. Lần nào hỏng thì
+// kiểm lại mỗi phút cho tới khi rõ. ngrok tự chết thì đã có sự kiện exit dựng lại ngay.
+const NGOÀI_MS = 15 * 60_000;
+let ngoàiKế = 0;
 const hỏng = { server: 0, tunnel: 0 };
 setTimeout(() => {
   setInterval(async () => {
@@ -217,9 +228,17 @@ setTimeout(() => {
       return;
     }
     // Server ổn mà người dùng vẫn không tới được: lỗi ở tunnel
-    if (trongMáy && tunnel && địaChỉCôngKhai) {
+    if (trongMáy && tunnel && địaChỉCôngKhai && Date.now() >= ngoàiKế) {
       const ngoài = await khoẻ(`${địaChỉCôngKhai}/api/health`);
       hỏng.tunnel = ngoài ? 0 : hỏng.tunnel + 1;
+      if (ngoài) ngoàiKế = Date.now() + NGOÀI_MS;
+      if (lỗiNgrok === 'ERR_NGROK_727' || lỗiNgrok === 'ERR_NGROK_725') {
+        // Khởi động lại không giúp gì: ghi rõ ra log rồi chờ
+        ghi(`[canh] ngrok báo ${lỗiNgrok}: hết hạn mức tháng này. /api bị chặn tới đầu tháng sau hoặc tới khi nâng gói.`);
+        hỏng.tunnel = 0;
+        ngoàiKế = Date.now() + NGOÀI_MS;
+        return;
+      }
       if (hỏng.tunnel >= 3) {
         hỏng.tunnel = 0;
         khởiĐộngLại(tunnel, 'từ internet không tới được server 3 lần liền');

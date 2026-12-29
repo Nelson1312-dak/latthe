@@ -263,6 +263,28 @@ if (process.env.CHECK_NO_API !== '1') {
   }
   await ctx.close();
 }
+// Mở từ Zalo: lời chỉ cách sang trình duyệt phải có mặt và không dính vào nút Google (bản build
+// lúc deploy không có API thì không có chỗ đăng nhập để kiểm)
+if (process.env.CHECK_NO_API !== '1') {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 705 },
+    userAgent: 'Mozilla/5.0 (Linux; Android 13; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 Zalo android/12100652',
+  });
+  const page = await ctx.newPage();
+  for (const route of ['lop', 'tai-khoan']) {
+    await page.goto(`${BASE}/#/${route}`, { waitUntil: 'networkidle' });
+    const r = await page.evaluate(() => {
+      const a = document.querySelector('.in-app')?.getBoundingClientRect();
+      const b = document.querySelector('.google-slot')?.getBoundingClientRect();
+      return b ? { hở: a ? Math.round(b.top - a.bottom) : null, tràn: document.documentElement.scrollWidth - innerWidth } : null;
+    });
+    if (!r) continue; // không có API thì không có chỗ đăng nhập
+    if (r.hở === null) fail(`Zalo /#/${route}`, 'thiếu lời chỉ cách mở bằng trình duyệt');
+    else if (r.hở < 12 || r.hở > 16) fail(`Zalo /#/${route}`, `lời chỉ cách nút Google ${r.hở}px, phải 12–16px`);
+    if (r.tràn > 1) fail(`Zalo /#/${route}`, `tràn ngang ${r.tràn}px`);
+  }
+  await ctx.close();
+}
 // Trang đọc tĩnh (bài học, luật cờ, khai cuộc — scripts/seo/page.ts): cùng luật với app
 for (const scheme of ['dark', 'light']) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: scheme });

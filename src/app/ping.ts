@@ -43,20 +43,21 @@ export function pingVisit(): void {
  * "Đang mở trang": để chủ trang thấy lúc này có bao nhiêu người trên trang và
  * đang ở mục nào. Mã ngẫu nhiên tạo mỗi lần mở tab, chỉ nằm trong bộ nhớ tab
  * (tải lại trang là mã mới) — không cookie, không gắn tài khoản. Tab bị ẩn thì
- * thôi gửi, nên server quên nó sau 2 phút.
+ * thôi gửi, nên server quên nó sau 2 phút. `where` trả null: màn này không báo.
  */
-export function startPresence(where: () => string): void {
+export function startPresence(where: () => string | null): void {
   const id =
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
       ? crypto.randomUUID()
       : Math.random().toString(36).slice(2) + Date.now().toString(36);
   const gửi = () => {
-    if (document.visibilityState !== 'visible') return;
+    const ở = where();
+    if (ở === null || document.visibilityState !== 'visible') return;
     try {
       void fetch('/api/presence', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ id, where: where() }),
+        body: JSON.stringify({ id, where: ở }),
         keepalive: true,
       }).catch(() => {});
     } catch {

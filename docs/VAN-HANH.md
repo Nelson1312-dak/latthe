@@ -15,8 +15,11 @@ vẫn chơi với máy được.
 `scripts/public.mjs` là "người canh":
 
 - server hoặc ngrok chết thì tự dựng lại (chờ 2, 4, 8… tối đa 60 giây);
-- mỗi phút kiểm sức khoẻ cả trong máy lẫn qua tunnel (đúng đường người dùng
-  đi); hỏng 3 lần liền thì khởi động lại phần hỏng;
+- mỗi phút kiểm sức khoẻ trong máy, 15 phút một lần kiểm qua tunnel (đúng đường người
+  dùng đi; hỏng thì kiểm lại mỗi phút); hỏng 3 lần liền thì khởi động lại phần hỏng;
+- ngrok miễn phí cho 20.000 lượt gọi và 1 GB mỗi tháng, quá là chặn cả `/api` tới đầu
+  tháng sau (log ghi `ERR_NGROK_727` / `725`). Xem số đã dùng: https://dashboard.ngrok.com,
+  mục Usage. Đông hơn vài lớp thì cần gói trả phí;
 - đã có một bản đang chạy thì bản mới tự thoát — nên lần kiểm 15 phút không
   bao giờ bật trùng.
 
@@ -62,7 +65,8 @@ header bảo mật (phát hiện 28/12/2026).
 
 1. Tạo tài khoản ở https://uptimerobot.com.
 2. *Add New Monitor* → loại **Keyword**.
-3. URL: `https://latbai.vn/api/health` · Keyword: `"ok":true` · kiểm mỗi 5 phút.
+3. URL: `https://latbai.vn/api/health` · Keyword: `"ok":true` · kiểm mỗi 15 phút
+   (mỗi lần kiểm tốn một lượt gọi của ngrok).
 4. Alert contact: email (hoặc app UptimeRobot trên điện thoại).
 
 ## Thống kê (#/thong-ke)

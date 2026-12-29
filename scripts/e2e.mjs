@@ -135,7 +135,11 @@ async function lớpHọc() {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
     const h = await ctx.newPage();
     h.on('pageerror', (e) => lỗiJS.push(`học sinh: ${e.message.slice(0, 140)}`));
-    await h.goto(`${GỐC}/#/vao-lop?ma=${mã}`, { waitUntil: 'networkidle' });
+    let lượtGọi = 0;
+    h.on('request', (r) => new URL(r.url()).pathname.startsWith('/api/') && lượtGọi++);
+    // Link thật trong lời mời: /vao-lop/?ma=... phải tự chuyển vào app và điền sẵn mã
+    await h.goto(`${GỐC}/vao-lop/?ma=${mã}`, { waitUntil: 'networkidle' });
+    ghi('lớp học: link mời mở đúng ô vào lớp, điền sẵn mã', (await h.locator('input[name=code]').inputValue()) === mã, new URL(h.url()).hash);
     await h.locator('input[name=name]').fill('Bin');
     await h.getByRole('button', { name: 'Vào lớp' }).click();
     const bài = h.getByRole('link', { name: 'Làm bài' });
@@ -167,6 +171,8 @@ async function lớpHọc() {
       await h.waitForTimeout(250);
     }
     ghi('lớp học: làm hết bài thì báo xong', await h.getByText('đúng 1/5 bài ngay lần đầu').waitFor({ timeout: 5000 }).then(() => true).catch(() => false));
+    // ngrok miễn phí chỉ cho 20.000 lượt gọi mỗi tháng: một em làm một lượt bài phải gọn
+    ghi('lớp học: vào lớp và làm hết 5 bài tốn ít lượt gọi máy chủ', lượtGọi <= 20, `${lượtGọi} lượt`);
     await h.getByRole('link', { name: 'Về lớp' }).click();
     await h.goto(`${GỐC}/#/on-tap`, { waitUntil: 'networkidle' });
     const ngoàiLớp = await mặtBàn();

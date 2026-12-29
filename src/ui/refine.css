@@ -956,6 +956,10 @@ a {
   background: var(--face-dark);
   border-radius: var(--r-md);
 }
+/* Bàn Trắng đen: ô này gần trắng, hình vẽ theo màu chữ trắng của nền tối thì mất hẳn */
+[data-board='mono'] .bot-face {
+  color: #1a1917;
+}
 /* Cột độ chính xác: không giữ chỗ khi ván chưa chấm; điện thoại vẫn hiện */
 .log-acc:empty {
   min-width: 0;

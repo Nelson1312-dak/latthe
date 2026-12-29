@@ -4,6 +4,7 @@
 import { inClass, joinClass, leaveClass, setInClass, studentHome, type StudentHome } from '../../app/classes.ts';
 import { routeQuery } from '../../app/route.ts';
 import { themeName } from '../../app/training.ts';
+import { inAppBrowser } from '../../app/in-app.ts';
 import { byDue } from '../../../shared/classes.ts';
 import { button, dialog, esc, notice, rule } from '../components/index.ts';
 
@@ -71,6 +72,7 @@ export function student(): string {
             .join('')}</div>`
         : ''
     }
+    ${inAppBrowser() ? `<p class="muted">Lần sau em bấm lại link này trong ${inAppBrowser()}. Mở ở chỗ khác thì em phải xin thầy cô mã mới.</p>` : ''}
     <p class="class-danger"><button class="link-btn" data-student-leave>Ra khỏi lớp trên máy này</button></p>
     ${
       asking

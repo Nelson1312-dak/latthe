@@ -7,6 +7,7 @@
 // Engine và Huấn luyện viên không có mặt ở đây, và server cũng từ chối nếu ai
 // đó gọi thẳng API trong lúc đang có ván.
 
+import { copyText } from '../../app/copy.ts';
 import { BoardView, PIECE_SLIDE_MS } from '../../board/BoardView.ts';
 import { boardSvg, endBadgesFor } from '../../board/Board.ts';
 import { boardMarks, createReporter, endClickable, endDialog, endSummary, pgnFromSans, reviewPanel, reviewProgress } from '../report.ts';
@@ -929,7 +930,7 @@ export function handleOnlineClick(target: HTMLElement, rerender: () => void): bo
         rerender();
       }),
     'Sao chép': () => {
-      if (inviteCode) void navigator.clipboard?.writeText(inviteCode).catch(() => {});
+      if (inviteCode) void copyText(inviteCode);
     },
     'Vào ván': () => {
       const ô = document.querySelector<HTMLInputElement>('#join-code');
