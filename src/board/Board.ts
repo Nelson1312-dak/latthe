@@ -190,6 +190,25 @@ const USER_ARROW: ArrowSize = { width: SQ * 0.17, headLen: SQ * 0.32, headWidth:
 const COACH_ARROW: ArrowSize = { width: SQ * 0.14, headLen: SQ * 0.32, headWidth: SQ * 0.4, startGap: SQ * 0.2, tipGap: SQ * 0.1 };
 
 /**
+ * Bộ quân Chữ cái: chữ nằm giữa đĩa là toàn bộ thông tin của quân, mũi tên đè lên là không
+ * còn biết quân gì. Đầu và đuôi mũi tên dừng ở mép đĩa (bán kính 0,33 ô) khi ô đó có quân.
+ */
+let discPieces = false;
+export function setDiscPieces(on: boolean): void {
+  discPieces = on;
+}
+export function arrowSizeFor(size: ArrowSize, fromHasPiece: boolean, toHasPiece: boolean): ArrowSize {
+  if (!discPieces) return size;
+  return {
+    ...size,
+    startGap: fromHasPiece ? SQ * 0.33 : size.startGap,
+    tipGap: toHasPiece ? SQ * 0.33 : size.tipGap,
+    // Hai quân đứng cạnh nhau: hai đĩa chỉ hở 0,34 ô, đầu nhọn phải ngắn lại cho vừa
+    headLen: toHasPiece ? SQ * 0.26 : size.headLen,
+  };
+}
+
+/**
  * Hình mũi tên: đường thân (tới chân đầu nhọn) và tam giác đầu nhọn.
  * Mũi tên Mã gấp chữ L như arrowPath(); đầu nhọn theo hướng đoạn cuối.
  */
@@ -296,6 +315,41 @@ export function boardSvg(o: BoardOptions): string {
     }
   }
 
+  const drawArrows = () => {
+    for (const a of o.arrows ?? []) {
+      const colour = a.brush
+        ? `var(--brush-${a.brush})`
+        : a.kind === 'user'
+          ? 'var(--arrow-user)'
+          : 'var(--arrow-coach)';
+      const size = arrowSizeFor(a.brush ? USER_ARROW : COACH_ARROW, pieces.has(a.from), pieces.has(a.to));
+      const shape = arrowShape(a.from, a.to, or, size);
+      if (!shape) continue;
+      // Thân và đầu chung một lớp mờ: chỗ hai phần chồng lên nhau không bị đậm hơn
+      parts.push(
+        `<g class="arrow" opacity="${a.brush ? '.8' : '.85'}">` +
+          `<polyline points="${shape.shaft}" fill="none" stroke="${colour}" stroke-width="${shape.width}" ` +
+          `stroke-linecap="butt" stroke-linejoin="miter"/>` +
+          `<polygon points="${shape.head}" fill="${colour}"/>` +
+          `</g>`,
+      );
+    }
+  };
+  // Bộ Chữ cái: mũi tên nằm dưới quân, đi ngang quân nào cũng không che chữ của nó
+  // Khung xếp loại cũng nằm dưới mũi tên: nước nên đi hay tới đúng ô vừa đi, khung đè lên
+  // là cắt mất đầu mũi tên
+  if (discPieces) {
+    if (o.badge && o.badge.cls !== 'book') parts.push(tagFrame(o.badge, or));
+    drawArrows();
+    // Mũi tên đi ngang dưới quân khác: viền ô xuất phát để biết quân nào đi
+    for (const a of o.arrows ?? []) {
+      if (!pieces.has(a.from)) continue;
+      const [x, y] = xy(a.from, or);
+      const colour = a.brush ? `var(--brush-${a.brush})` : a.kind === 'user' ? 'var(--arrow-user)' : 'var(--arrow-coach)';
+      parts.push(`<circle class="arrow-from" cx="${x + SQ / 2}" cy="${y + SQ / 2}" r="${SQ * 0.38}" fill="none" stroke="${colour}" stroke-width="${SQ * 0.06}"/>`);
+    }
+  }
+
   // Quân. Lớp ngoài giữ vị trí bằng thuộc tính transform, lớp trong để trống
   // cho CSS transform — nhờ vậy animation không phá vị trí ô.
   for (const [sq, code] of pieces) {
@@ -337,24 +391,7 @@ export function boardSvg(o: BoardOptions): string {
     parts.push(`<circle class="legal" cx="${cx}" cy="${cy}" r="${SQ * 0.42}" fill="none" stroke="var(--mark-legal)" stroke-width="${SQ * 0.1}"/>`);
   }
 
-  // Mũi tên
-  for (const a of o.arrows ?? []) {
-    const colour = a.brush
-      ? `var(--brush-${a.brush})`
-      : a.kind === 'user'
-        ? 'var(--arrow-user)'
-        : 'var(--arrow-coach)';
-    const shape = arrowShape(a.from, a.to, or, a.brush ? USER_ARROW : COACH_ARROW);
-    if (!shape) continue;
-    // Thân và đầu chung một lớp mờ: chỗ hai phần chồng lên nhau không bị đậm hơn
-    parts.push(
-      `<g class="arrow" opacity="${a.brush ? '.8' : '.85'}">` +
-        `<polyline points="${shape.shaft}" fill="none" stroke="${colour}" stroke-width="${shape.width}" ` +
-        `stroke-linecap="butt" stroke-linejoin="miter"/>` +
-        `<polygon points="${shape.head}" fill="${colour}"/>` +
-        `</g>`,
-    );
-  }
+  if (!discPieces) drawArrows();
   // Số thứ tự trên mũi tên: đĩa nhỏ ở góc trên trái ô đến, không che quân
   for (const a of o.arrows ?? []) {
     if (!a.label) continue;
@@ -380,7 +417,7 @@ export function boardSvg(o: BoardOptions): string {
     const tw = sym.length > 1 ? SQ * 0.46 : SQ * 0.34;
     parts.push(
       `<g class="move-tag">` +
-        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${SQ - 3}" height="${SQ - 3}" fill="none" stroke="${c}" stroke-width="3"/>` +
+        (discPieces ? '' : tagFrame(o.badge, or)) +
         `<rect x="${x + SQ - tw}" y="${y}" width="${tw}" height="${th}" fill="${c}"/>` +
         `<text x="${(x + SQ - tw / 2).toFixed(2)}" y="${(y + th / 2 + 0.5).toFixed(2)}" text-anchor="middle" dominant-baseline="central" ` +
         `font-size="${(th * 0.74).toFixed(2)}" font-weight="800" fill="var(--on-badge)">${sym}</text>` +
@@ -405,6 +442,12 @@ export function boardSvg(o: BoardOptions): string {
   // Không vẽ mép bàn: chess.com để ô cờ chạy thẳng ra rìa, không khung.
   const label = o.label ?? 'Bàn cờ';
   return `<svg class="board" viewBox="0 0 ${SIZE} ${SIZE}" role="img" aria-label="${label}" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`;
+}
+
+/** Khung màu quanh ô của nước vừa được xếp loại. */
+function tagFrame(b: NonNullable<BoardOptions['badge']>, or: 'w' | 'b'): string {
+  const [x, y] = xy(b.square, or);
+  return `<rect x="${x + 1.5}" y="${y + 1.5}" width="${SQ - 3}" height="${SQ - 3}" fill="none" stroke="var(--cls-${b.cls})" stroke-width="3"/>`;
 }
 
 /** Hình nhỏ bên trong huy hiệu kết thúc ván. Vẽ bằng nét, không dùng font. */

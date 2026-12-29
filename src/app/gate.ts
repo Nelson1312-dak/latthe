@@ -1,11 +1,7 @@
-// Hộp "đăng nhập để lưu" bật lên khi người chưa đăng nhập bấm Chơi.
+// Hộp mời đăng nhập, bật lên khi người chơi tự bấm "Đăng nhập để lưu ván này" lúc hết ván.
 //
-// Không bắt buộc: chơi với máy chạy ngay trong trình duyệt, không cần tài
-// khoản. Hộp này chỉ mời đăng nhập đúng lúc người ta sắp có thứ đáng lưu (một
-// ván cờ), và luôn có lối "chơi luôn". Chọn chơi luôn rồi thì cả phiên này
-// không hỏi lại nữa.
-
-import { auth } from './session.ts';
+// Trước 28/12/2026 hộp này chặn ngay cú bấm Chơi đầu tiên: 30 ngày có 166 lượt vào mà chỉ
+// 4 ván được bắt đầu. Giờ ai cũng vào ván luôn; đã có một ván đáng lưu rồi mới mời.
 
 export interface Gate {
   title: string;
@@ -22,30 +18,6 @@ export const currentGate = (): Gate | null => gate;
 
 export function closeGate(): void {
   gate = null;
-}
-
-function guestChosen(): boolean {
-  try {
-    return sessionStorage.getItem('guest') === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function chooseGuest(): void {
-  try {
-    sessionStorage.setItem('guest', '1');
-  } catch {
-    /* chế độ riêng tư: lần sau hỏi lại, không sao */
-  }
-}
-
-/**
- * Cần mời đăng nhập không. Không mời khi: đã đăng nhập, server chưa bật đăng
- * nhập Google, không nối được server, hoặc phiên này đã chọn chơi luôn.
- */
-export function shouldAskLogin(): boolean {
-  return Boolean(auth.googleClientId) && !auth.user && !auth.offline && !guestChosen();
 }
 
 export function openGate(g: Gate): void {

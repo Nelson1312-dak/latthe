@@ -37,6 +37,18 @@ Server không tự nạp code mới. Khởi động lại: tắt tiến trình `
 Manager, hoặc `Stop-ScheduledTask LatCo-Server`) rồi `Start-ScheduledTask
 LatCo-Server`. Sửa phần web thì chỉ cần `npm run deploy`.
 
+## Đưa bản web lên
+
+Chỉ `npm run deploy` mới đưa bản mới lên latbai.vn. Push GitHub không deploy gì
+(`git.deploymentEnabled: false` trong `vercel.json`): trước đây mỗi lần push, Vercel tự
+deploy thêm một bản với cấu hình thiếu, đè lên bản đúng — link chia sẻ ván trả 404 và mất
+header bảo mật (phát hiện 28/12/2026).
+
+- `vercel.json` do `scripts/deploy.mjs` sinh ra và **được commit nguyên vẹn**; đừng
+  `git checkout` nó về bản cũ. Chỉ ghi lại cấu hình: `node scripts/deploy.mjs --config`.
+- Deploy xong, `scripts/check-live.mjs` tự mở trang thật: đúng bản vừa build, đủ header, mọi
+  đường dẫn mở được. Chạy tay lúc nào cũng được: `npm run check:live`.
+
 ## Những điều tự động hoá KHÔNG lo được
 
 - **Máy ngủ.** Đặt Windows: Settings → System → Power → *Sleep: Never* khi cắm sạc.

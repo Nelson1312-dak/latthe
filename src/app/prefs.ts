@@ -4,6 +4,7 @@
 // Phần hiển thị (màu bàn, toạ độ, chấm) đặt thành thuộc tính trên <html> để CSS
 // tự lo — không phải truyền tuỳ chọn qua từng màn hình có bàn cờ.
 
+import { setDiscPieces } from '../board/Board.ts';
 import { loadPieces } from '../board/sprite.ts';
 
 export type BoardTheme =
@@ -149,6 +150,7 @@ export function applyPrefs(): void {
   const d = document.documentElement.dataset;
   d.board = current.board;
   applyBoardTexture(current.board);
+  setDiscPieces(current.pieces === 'chu');
   void loadPieces(current.pieces).catch((err) => console.error(err));
   d.coords = current.coords ? 'on' : 'off';
   d.legal = current.legal ? 'on' : 'off';

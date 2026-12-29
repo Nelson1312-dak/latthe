@@ -8,9 +8,10 @@
 import { boardSvg } from '../../board/Board.ts';
 import { END_TEXT, Game, outcomeText, type EndReason, type Outcome, type Side } from '../../../shared/chess.ts';
 import { material, type Square } from '../../../shared/fen.ts';
-import { reviewGame, ReviewCancelled, type ReviewResult } from '../../analysis/review.ts';
+import { repairMateEnd, reviewGame, ReviewCancelled, type ReviewResult } from '../../analysis/review.ts';
 import { cachedAnalyser, REVIEW_PV } from '../../analysis/precompute.ts';
 import { loadOpenings } from '../../analysis/openings.ts';
+import { openingNameVi } from '../../analysis/openingNames.ts';
 import { auth } from '../../app/session.ts';
 import { levelRating } from '../../engine/levels.ts';
 import { routeQuery } from '../../app/route.ts';
@@ -230,7 +231,7 @@ function resultScreen(r: ReviewResult): string {
             ply,
             meName: state.shared && me ? tên(me) : undefined,
           }),
-          r.opening ? `<p class="opening-line">${r.opening.name}</p>` : '',
+          r.opening ? `<p class="opening-line"><span class="mono">${esc(r.opening.eco)}</span> <span title="${esc(r.opening.name)}">${esc(openingNameVi(r.opening.name))}</span></p>` : '',
           moveList(
             r.moves.map((m) => ({ san: m.san, cls: m.cls })),
             ply,
@@ -342,7 +343,7 @@ export function openGame(id: number, rerender: () => void, ply?: number): void {
     state.result = resultFor({ winner: g.winner, reason: g.reason as EndReason }, state.playerSide);
     if (data.review) {
       // Đã chấm rồi thì mở ra ngay, không chấm lại
-      state.review = data.review;
+      state.review = data.review && repairMateEnd(data.review);
       state.ply = ply && ply <= data.review.moves.length ? ply : firstPly(data.review, state.playerSide);
       state.phase = 'done';
       void loadOpenings().then(rerender);
@@ -433,6 +434,6 @@ export function openReviewResult(o: {
   state.title = title;
   state.result = rest.join(' · ');
   state.opponent = o.opponent;
-  state.review = o.result;
+  state.review = repairMateEnd(o.result);
   state.ply = o.ply ?? firstPly(o.result, o.playerSide);
 }

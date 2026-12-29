@@ -229,7 +229,8 @@ export async function renderGoogleButton(el: HTMLElement, onError: (msg: string)
       text: 'signin_with',
       shape: 'rectangular',
       locale: 'vi',
-      width: 260,
+      // Trong hộp mời đăng nhập: rộng bằng thân hộp (Google nhận 200–400)
+      width: el.closest('.gate') ? Math.min(400, Math.max(200, Math.floor(el.clientWidth))) : 260,
     });
   } catch (err) {
     onError((err as Error).message);

@@ -13,10 +13,12 @@ import { engine } from '../../engine/engine.ts';
 import { LEVELS, levelById, levelRating, thinkDelayMs } from '../../engine/levels.ts';
 import { splitUci } from '../../engine/uci.ts';
 import { loadOpenings, openingAt } from '../../analysis/openings.ts';
+import { openingNameVi } from '../../analysis/openingNames.ts';
 import { saveFinishedGame } from '../../app/games.ts';
 import { auth } from '../../app/session.ts';
 import { prefs } from '../../app/prefs.ts';
-import { openGate, shouldAskLogin } from '../../app/gate.ts';
+import { openGate } from '../../app/gate.ts';
+import { clearSavedGame, loadBotChoice, loadSavedGame, saveBotChoice, saveGameInProgress } from '../../app/resume.ts';
 import { playMode, setPlayMode } from '../../app/playmode.ts';
 import { ping } from '../../app/ping.ts';
 import { copyShareLink, createShareLink, downloadShareImage, shareStateFor, type ShareMeta } from '../../app/share.ts';
@@ -68,6 +70,12 @@ interface Setup {
 /** Ván đang chơi; giữ ngoài hàm render để chuyển màn rồi quay lại vẫn còn. */
 let game = new Game();
 let setup: Setup = { mode: 'bot', level: 3, pick: 'w', side: 'w' };
+{
+  // Cấp máy và bên cầm quân của lần trước: vào lại là đúng đối thủ đang tập, khỏi chọn lại
+  const c = loadBotChoice();
+  if (c) setup = { ...setup, level: c.level, pick: c.pick, side: c.pick === 'r' ? 'w' : c.pick };
+}
+const rememberChoice = () => saveBotChoice({ level: setup.level, pick: setup.pick });
 /** Chưa bắt đầu thì hiện màn chọn cấp độ. */
 let started = false;
 let orientation: Side = 'w';
@@ -358,6 +366,7 @@ function resultCard(result: Outcome): string {
       ${button({ label: 'Chơi lại', kind: 'primary', icon: 'play' })}
       ${button({ label: 'Ván mới', icon: 'settings' })}
     </div>
+    ${chưaLưuĐược() ? SAVE_LOGIN : ''}
     <button class="link-btn" data-act="pgn">${icon('copy', 16)}<span>${copied ? 'Đã chép PGN' : 'Sao chép PGN'}</span></button>
   </div>`;
 }
@@ -399,7 +408,12 @@ function gameScreen(extraSide = ''): string {
       bot: isBot,
       you: setup.mode === 'bot' && side === setup.side,
       status: !started
-        ? undefined
+        ? // Trước ván: nói thẳng là chạm bàn cờ là chơi, không phải tìm nút
+          IS_MINI || chờNgười || side !== orientation
+          ? undefined
+          : canOpen()
+            ? 'đi trước, chạm quân để bắt đầu'
+            : 'chạm bàn cờ để bắt đầu'
         : thinking && isBot
           ? 'đang nghĩ…'
           : !result && game.turn === side
@@ -539,6 +553,11 @@ function quickStart(): string {
   </div>`;
 }
 
+/** Ván vừa xong chưa lưu được vì chưa đăng nhập (và đăng nhập được): mời đúng lúc này. */
+const chưaLưuĐược = () => !IS_MINI && saved && savedGameId === null && !auth.user && !auth.offline && Boolean(auth.googleClientId);
+
+const SAVE_LOGIN = `<button class="link-btn" data-save-login>Đăng nhập để lưu ván này</button>`;
+
 /** Hộp thoại hết ván (với máy, hai người một máy). */
 function resultModal(result: Outcome): string {
   if (endClosed) return '';
@@ -547,6 +566,13 @@ function resultModal(result: Outcome): string {
   const won = mine && result.winner === setup.side;
   const [who, why] = outcomeText(result).split(' · ');
   const sum = endSummary(reporter.current, game.pgn(), bot ? setup.side : null);
+  // Thắng thì mời lên một cấp, thua thì xuống một cấp: người mới thua liền mấy ván ở cấp quá
+  // sức là bỏ. Hết cấp để đổi (hoặc hòa) thì vẫn là "Ván mới" như cũ.
+  const cấpKế = mine ? setup.level + (won ? 1 : -1) : 0;
+  const ván2 =
+    cấpKế >= 1 && cấpKế <= LEVELS.length
+      ? `<button class="btn btn-secondary" data-try-level="${cấpKế}">Thử cấp ${cấpKế}</button>`
+      : button({ label: 'Ván mới' });
   endShownAt ??= performance.now();
   return endDialog({
     title: !mine ? who : won ? 'Bạn thắng' : 'Bạn thua',
@@ -555,7 +581,8 @@ function resultModal(result: Outcome): string {
     body: sum.html,
     actions:
       `<button class="btn btn-primary btn-full" data-end-review="${sum.ply}">Xem lại ván</button>` +
-      `<div class="end-row">${button({ label: 'Chơi lại' })}${button({ label: 'Ván mới' })}</div>`,
+      `<div class="end-row">${button({ label: 'Chơi lại' })}${ván2}</div>` +
+      (chưaLưuĐược() ? SAVE_LOGIN : ''),
     shownMs: endShownMs(),
   });
 }
@@ -608,13 +635,15 @@ export function mountPlay(rerender: () => void): void {
 
   view = new BoardView(host, {
     id: 'play',
-    legalFrom: (from) => (canPlay() ? game.legalFrom(from) : { quiet: [], captures: [] }),
+    legalFrom: (from) => (canPlay() || canOpen() ? game.legalFrom(from) : { quiet: [], captures: [] }),
     canPick: (sq) => {
-      if (!canPlay()) return false;
+      if (!canPlay() && !canOpen()) return false;
       const l = game.legalFrom(sq);
       return l.quiet.length + l.captures.length > 0;
     },
     onMove: (from, to) => {
+      // Đi thẳng nước đầu trên bàn cờ là vào ván, không phải tìm nút Chơi trước
+      if (canOpen()) startBotGame();
       if (!canPlay()) return false;
       // Bật "tự phong Hậu" thì khỏi hỏi — chín phần mười là phong Hậu
       const autoQ = game.needsPromotion(from, to) && prefs().autoQueen;
@@ -648,6 +677,7 @@ export function mountPlay(rerender: () => void): void {
   });
 
   drawBoard();
+  keepGame();
   // Chấm ngầm từng thế cờ ngay trong lúc chơi (engine riêng), hết ván là có kết quả
   if (started) preAnalyse(fensOfGame());
   // Kho khai cuộc: nạp đúng MỘT lần rồi vẽ lại đúng một lần.
@@ -675,7 +705,7 @@ function khaiCuoc(): string {
   // Dò ngược từ thế cờ hiện tại: khai cuộc sâu nhất còn khớp
   for (let ply = game.ply; ply > 0; ply--) {
     const o = openingAt(game.history[ply - 1].fen);
-    if (o) return `<p class="opening-line"><span class="mono">${o.eco}</span> ${o.name}</p>`;
+    if (o) return `<p class="opening-line"><span class="mono">${o.eco}</span> <span title="${o.name.replace(/"/g, '&quot;')}">${openingNameVi(o.name)}</span></p>`;
   }
   return '';
 }
@@ -685,6 +715,43 @@ function canPlay(): boolean {
   if (!started || !game.atLive || ended || thinking) return false;
   if (setup.mode === 'human') return true;
   return game.turn === setup.side;
+}
+
+/** Chưa bấm Chơi nhưng nước đầu là của người chơi: cầm quân đi luôn được. */
+function canOpen(): boolean {
+  return !started && playMode() === 'machine' && (setup.mode === 'human' || setup.pick === 'w');
+}
+
+/** Bàn cờ đang chờ một ván mà máy đi trước (hoặc bốc thăm): chạm vào bàn là vào ván. */
+export function tapStarts(): boolean {
+  return !started && playMode() === 'machine' && !canOpen();
+}
+
+/**
+ * Giữ ván với máy đang đánh dở trong trình duyệt: lỡ tải lại trang, điện thoại tự đóng tab
+ * thì mở ra đánh tiếp đúng chỗ đó. Chỉ tab đang giữ ván mới được xoá bản lưu, để một tab
+ * khác vừa mở không xoá mất ván của tab này.
+ */
+let ownsSaved = false;
+function keepGame(): void {
+  if (IS_MINI) return;
+  const h = exportPlayState();
+  if (h && game.length > 0 && !outcome()) {
+    saveGameInProgress(h);
+    ownsSaved = true;
+  } else if (ownsSaved) {
+    clearSavedGame();
+    ownsSaved = false;
+  }
+}
+
+/** Mở trang: có ván đánh dở thì bày lại ngay trên bàn cờ. */
+export function resumeSavedGame(): void {
+  if (playMode() !== 'machine') return;
+  const h = loadSavedGame<PlayHandoff>();
+  if (!h) return;
+  importPlayState(h);
+  ownsSaved = started;
 }
 
 function drawBoard(): void {
@@ -872,7 +939,17 @@ async function storeGame(rerender: () => void): Promise<void> {
   ping('play_end');
   // Chấm ván ngay, song song với việc lưu
   startReport(rerender);
-  savedGameId = await saveFinishedGame({
+  await sendGame(result);
+}
+
+/** Đang gửi ván lên server: chặn gửi hai lần cùng một ván. */
+let sending = false;
+
+async function sendGame(result: Outcome): Promise<void> {
+  if (sending || savedGameId !== null) return;
+  sending = true;
+  const ván = game;
+  const id = await saveFinishedGame({
     mode: setup.mode,
     level: setup.mode === 'bot' ? setup.level : undefined,
     playerSide: setup.mode === 'bot' ? setup.side : 'w',
@@ -880,7 +957,18 @@ async function storeGame(rerender: () => void): Promise<void> {
     winner: result.winner,
     reason: result.reason,
   });
+  sending = false;
+  // Trong lúc chờ đã bấm sang ván khác: mã này không phải của ván đang hiện
+  if (game !== ván) return;
+  savedGameId = id;
   trySaveReview();
+}
+
+/** Vừa đăng nhập xong: ván đánh lúc chưa đăng nhập còn nằm trên bàn thì lưu luôn. */
+export function saveAfterLogin(): void {
+  const result = outcome();
+  if (!auth.user || !started || !saved || savedGameId !== null || !result) return;
+  void sendGame(result);
 }
 
 /* ---------------- Nút bấm ---------------- */
@@ -909,6 +997,23 @@ export function handlePlayClick(target: HTMLElement, rerender: () => void): bool
   const level = target.closest<HTMLElement>('[data-level]');
   if (level) {
     setup.level = Number(level.dataset.level);
+    rememberChoice();
+    rerender();
+    return true;
+  }
+  // Hết ván: đánh tiếp ngay với máy trên hoặc dưới một cấp
+  const thử = target.closest<HTMLElement>('[data-try-level]');
+  if (thử) {
+    setup.level = Number(thử.dataset.tryLevel);
+    rememberChoice();
+    startBotGame();
+    rerender();
+    return true;
+  }
+  // Hết ván mà chưa đăng nhập: đăng nhập xong thì đúng ván này được lưu (saveAfterLogin)
+  if (target.closest('[data-save-login]')) {
+    endClosed = true;
+    openGate({ title: 'Đăng nhập để lưu ván này', text: 'Ván vừa xong được lưu ngay, nước đi sai thành thẻ ôn tập của bạn.', guest: null, then: () => {} });
     rerender();
     return true;
   }
@@ -934,6 +1039,7 @@ export function handlePlayClick(target: HTMLElement, rerender: () => void): bool
   if (pick) {
     setup.pick = pick.dataset.pick as Pick;
     if (setup.pick !== 'r') setup.side = setup.pick;
+    rememberChoice();
     rerender();
     return true;
   }
@@ -992,20 +1098,9 @@ export function handlePlayClick(target: HTMLElement, rerender: () => void): bool
   const label = btn.dataset.label ?? btn.getAttribute('title') ?? btn.textContent?.trim() ?? '';
 
   const actions: Record<string, () => void> = {
-    Chơi: () => {
-      const start = startBotGame;
-      // Chưa đăng nhập: mời đăng nhập để ván này được lưu. Luôn có lối chơi luôn.
-      if (shouldAskLogin()) {
-        openGate({
-          title: 'Đăng nhập để lưu ván',
-          text: 'Một chạm với Google, hồ sơ tạo tự động.',
-          guest: 'Chơi luôn, không lưu',
-          then: start,
-        });
-        return;
-      }
-      start();
-    },
+    // Vào ván ngay, không hỏi đăng nhập trước: hộp đăng nhập chặn ngay cú bấm đầu tiên làm
+    // người mới bỏ đi. Hết ván mới mời đăng nhập để lưu (hộp thoại hết ván).
+    Chơi: startBotGame,
     // Ván xong, đánh lại ngay với đúng đối thủ đó
     'Chơi lại': () => {
       newGame();
@@ -1134,7 +1229,9 @@ function runAct(id: string, rerender: () => void): void {
 
 /** Cấp máy gợi ý sau màn chào mừng (theo trình độ người chơi tự chọn). */
 export function setBotLevel(level: number): void {
-  if (level >= 1 && level <= 8) setup = { ...setup, mode: 'bot', level };
+  if (level < 1 || level > 8) return;
+  setup = { ...setup, mode: 'bot', level };
+  rememberChoice();
 }
 
 /** Nhãn xếp loại và mũi tên nước tốt hơn cho nước đang xem, khi ván đã chấm. */

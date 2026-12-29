@@ -82,7 +82,7 @@ export async function reviewGame(pgn: string, engine: Analyser, opts: ReviewOpti
     const before = analyses[i];
     const after = analyses[i + 1];
     const scoreBefore = before[0]?.score ?? { cp: 0 };
-    const scoreAfter = after[0]?.score ?? { cp: 0 };
+    const scoreAfter = after[0]?.score ?? scoreAtEnd(m.fen);
     const isBest = before[0]?.uci === m.uci;
     // Nước nằm trong sách khai cuộc thì không chấm là hay hay dở
     const isBook = Boolean(openingAt(m.fen));
@@ -106,11 +106,6 @@ export async function reviewGame(pgn: string, engine: Analyser, opts: ReviewOpti
     };
   });
 
-  const avg = (side: Side) => {
-    const xs = moves.filter((m) => m.side === side).map((m) => m.accuracy);
-    return xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : 100;
-  };
-
   // Khai cuộc: thế cờ sâu nhất còn nằm trong sách
   let opening: (Opening & { ply: number }) | null = null;
   for (let i = 0; i < history.length; i++) {
@@ -118,7 +113,29 @@ export async function reviewGame(pgn: string, engine: Analyser, opts: ReviewOpti
     if (o) opening = { ...o, ply: i + 1 };
   }
 
-  return { moves, accuracy: { w: avg('w'), b: avg('b') }, opening };
+  return { moves, accuracy: { w: averageAccuracy(moves, 'w'), b: averageAccuracy(moves, 'b') }, opening };
+}
+
+/**
+ * Thế đã hết cờ thì engine không trả dòng nào. Chiếu hết là thắng tuyệt đối, không phải thế
+ * ngang: từng lấy mặc định 0 nên chính nước chiếu hết bị chấm 8,5 điểm chính xác.
+ */
+function scoreAtEnd(fen: string): Score {
+  const o = new Game(fen).outcome();
+  return o && o.winner !== 'draw' ? { mate: o.winner === 'w' ? 1 : -1 } : { cp: 0 };
+}
+
+/** Bản chấm đã lưu trước khi sửa lỗi trên: chữa lại nước chiếu hết cuối ván lúc đọc ra. */
+export function repairMateEnd(r: ReviewResult): ReviewResult {
+  const last = r.moves.at(-1);
+  if (!last?.san.endsWith('#') || last.scoreAfter.mate !== undefined) return r;
+  const moves = [...r.moves.slice(0, -1), { ...last, scoreAfter: { mate: last.side === 'w' ? 1 : -1 }, accuracy: 100 }];
+  return { ...r, moves, accuracy: { ...r.accuracy, [last.side]: averageAccuracy(moves, last.side) } };
+}
+
+function averageAccuracy(moves: ReviewedMove[], side: Side): number {
+  const xs = moves.filter((m) => m.side === side).map((m) => m.accuracy);
+  return xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : 100;
 }
 
 /** Đổi nước UCI sang ký hiệu SAN ở một thế cờ. Trả về chính nó nếu không hợp lệ. */

@@ -113,7 +113,13 @@ export function forkAfter(fenAfter: string, replyUci: string): Motif | null {
   return { kind: 'fork', square: to, piece: PIECE_NAME[moved.piece], targets, san: moved.san };
 }
 
-/** Vua của `side` kẹt ở hàng cuối: không có ô nào để thoát khi bị chiếu ngang. */
+/**
+ * Vua của `side` kẹt ở hàng cuối: ba ô phía trước là Tốt nhà, VÀ Xe hay Hậu đối phương đi
+ * được một nước xuống hàng cuối mà Vua không tự gỡ được (chỉ còn cách chặn hoặc ăn quân đó).
+ *
+ * Phải có vế sau: lúc khai cuộc Vua nào cũng đứng sau hàng Tốt và đối phương nào cũng còn
+ * Hậu, nên chỉ xét vế đầu thì mới nước thứ ba đã báo "sắp bị chiếu hết hàng cuối".
+ */
 export function backRankWeak(fen: string, side: Side): Motif | null {
   const board = new Chess(fen);
   let kingSq: Square | null = null;
@@ -136,17 +142,31 @@ export function backRankWeak(fen: string, side: Side): Motif | null {
     .map((x) => `${files[x]}${forward}` as Square)
     .filter((sq) => {
       const p = board.get(sq);
-      return !p || p.color !== side;
+      return !p || p.color !== side || p.type !== 'p';
     });
   if (escapes.length) return null;
-
-  // Đối phương có Xe hoặc Hậu không — không có thì không thành chuyện
-  const heavy = board
-    .board()
-    .flat()
-    .some((c) => c && c.color === other(side) && (c.type === 'r' || c.type === 'q'));
-  if (!heavy) return null;
+  if (!heavyReachesBackRank(fen, side, rank)) return null;
   return { kind: 'backRank', square: kingSq, piece: 'Vua' };
+}
+
+/** Tới lượt đối phương thì có nước Xe/Hậu xuống hàng cuối chiếu Vua mà Vua không tự chạy hay ăn được. */
+function heavyReachesBackRank(fen: string, side: Side, rank: number): boolean {
+  const f = fen.split(' ');
+  f[1] = other(side);
+  f[3] = '-';
+  try {
+    const b = new Chess(f.join(' '));
+    return b.moves({ verbose: true }).some((m) => {
+      if ((m.piece !== 'r' && m.piece !== 'q') || Number(m.to[1]) !== rank) return false;
+      b.move(m);
+      const kẹt = b.isCheck() && !b.moves({ verbose: true }).some((x) => x.piece === 'k');
+      b.undo();
+      return kẹt;
+    });
+  } catch {
+    // Đổi lượt ra một thế không hợp lệ (đang bị chiếu): không kết luận gì
+    return false;
+  }
 }
 
 export interface MoveContext {

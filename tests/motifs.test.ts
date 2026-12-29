@@ -91,6 +91,16 @@ describe('yếu hàng cuối', () => {
     expect(backRankWeak('6k1/5ppp/8/8/8/8/5PPP/4B1K1 b - - 0 1', 'b')).toBeNull();
   });
 
+  it('khai cuộc: Vua còn sau hàng Tốt nhưng chưa quân nặng nào xuống được thì không tính', () => {
+    // 1. e4 Nc6 2. Nf3 Nf6 3. Bc4 Na5 — từng bị báo "sắp chiếu hết hàng cuối"
+    expect(backRankWeak('r1bqkb1r/pppppppp/5n2/n7/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 5 4', 'b')).toBeNull();
+    expect(backRankWeak('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'b')).toBeNull();
+  });
+
+  it('Xe đối phương bị chặn, không xuống được hàng cuối thì chưa phải nguy cơ', () => {
+    expect(backRankWeak('6k1/3p1ppp/8/8/8/8/5PPP/3R2K1 b - - 0 1', 'b')).toBeNull();
+  });
+
   it('Vua không ở hàng cuối thì không tính', () => {
     expect(backRankWeak('8/5ppk/8/8/8/8/5PPP/3R2K1 b - - 0 1', 'b')).toBeNull();
   });

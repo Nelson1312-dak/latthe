@@ -1215,7 +1215,8 @@ button.log-row {
 /* Bài tập của ngày ở màn Ôn tập: căn trái như hàng Gợi ý phía trên, cả hai cỡ màn */
 .link-btn[data-daily] {
   justify-content: flex-start;
-  padding-left: 0;
+  /* cùng lề với các khối khác trong cột; điện thoại đã có luật đưa lề về 0 */
+  padding-left: var(--s-3);
 }
 /* Đang đánh với máy: dòng đầu cột chỉ có thanh công cụ, nhóm icon dạt sang phải */
 .play-head.is-tools .toolbar {
@@ -1497,8 +1498,9 @@ button.top-link {
 
 /* ================= Đăng nhập, chào mừng, hồ sơ ================= */
 
-/* Hộp mời đăng nhập khi bấm Chơi */
+/* Hộp mời đăng nhập để lưu ván vừa xong */
 .dialog.gate {
+  position: relative;
   max-width: 400px;
 }
 .gate .dialog-body {
@@ -1508,23 +1510,6 @@ button.top-link {
 }
 .gate .dialog-body > p {
   margin: 0;
-}
-.gate-perks {
-  display: grid;
-  gap: var(--s-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.gate-perks li {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  color: var(--text-1);
-}
-.gate-perks .icon {
-  flex: none;
-  color: var(--accent-text);
 }
 .gate .google-btn {
   min-height: 44px;
@@ -3007,6 +2992,15 @@ a.quick {
   padding: var(--s-6) var(--s-4) var(--s-4);
   text-align: center;
 }
+.gate > h2 {
+  padding-right: 44px; /* chừa chỗ cho nút đóng ở góc */
+}
+/* Lời mời dưới các nút là link: chữ thường gạch chân, không đọc nhầm thành nút bị tắt */
+.link-btn[data-save-login] {
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .end-close {
   position: absolute;
   top: var(--s-1);
@@ -3284,6 +3278,11 @@ a.quick {
   }
   .screen:has(> .game) .player-name {
     font-size: var(--fs-md);
+  }
+  /* Hai dòng (tên + "đang nghĩ…") phải vừa trong 44px: cao hơn là bàn cờ nhảy mỗi lượt */
+  .screen:has(> .game) .player-text {
+    gap: 0;
+    line-height: 1.25;
   }
   .screen:has(> .game) .game-side .sheet {
     border: 0;

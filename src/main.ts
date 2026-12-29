@@ -22,7 +22,7 @@ import {
   savePrefsRemote,
   serverPrefs,
 } from './app/session.ts';
-import { chooseGuest, closeGate, currentGate, type Gate } from './app/gate.ts';
+import { closeGate, currentGate, type Gate } from './app/gate.ts';
 import { esc } from './ui/components/index.ts';
 import { handleWelcomeClick, welcomeDialog } from './ui/screens/welcome.ts';
 import { handleStatsClick, mountStats, refreshStats, stats } from './ui/screens/stats.ts';
@@ -42,7 +42,18 @@ import { routeName, routeQuery } from './app/route.ts';
 import { LESSONS } from './training/lessons.ts';
 import { canInstall, initPwa, installApp, iosHint } from './app/pwa.ts';
 import { IS_MINI, MINI_MODE, closeMini, fitMiniWindow, miniOpen, openMini, saveHandoff, takeHandoff } from './app/mini.ts';
-import { exportPlayState, importPlayState, miniPlay, playStarted, resetPlay, startBotGame, type PlayHandoff } from './ui/screens/play.ts';
+import {
+  exportPlayState,
+  importPlayState,
+  miniPlay,
+  playStarted,
+  resetPlay,
+  resumeSavedGame,
+  saveAfterLogin,
+  startBotGame,
+  tapStarts,
+  type PlayHandoff,
+} from './ui/screens/play.ts';
 import { muteHere } from './app/sound.ts';
 import { account, handleAccountClick, mountAccount, resetAccount } from './ui/screens/account.ts';
 import { coachScreen, handleCoachClick, mountCoach, resetCoach } from './ui/screens/coach.ts';
@@ -151,7 +162,8 @@ function siteFooter(): string {
 }
 
 /** Thanh điều hướng dưới đáy, chỉ hiện trên điện thoại. */
-function bottomNav(current: string): string {
+function bottomNav(r: string): string {
+  const current = r === '' ? 'choi' : r; // sảnh là tab Chơi, như siteHeader
   const item = (route: string, label: string, name: IconName) =>
     `<a class="nav-item${route === current ? ' is-active' : ''}" href="#/${route}">${icon(name, 22)}<span>${label}</span></a>`;
   return (
@@ -165,24 +177,18 @@ function bottomNav(current: string): string {
 
 /* ---------------- Mời đăng nhập ---------------- */
 
-/** Hộp mời đăng nhập, bật lên khi người chưa đăng nhập bấm Chơi. */
+/** Hộp mời đăng nhập, bật lên khi người chưa đăng nhập muốn lưu ván vừa xong. */
 function gateDialog(g: Gate): string {
-  const perk = (name: IconName, text: string) => `<li>${icon(name, 18)}<span>${text}</span></li>`;
   return (
     `<div class="dialog-backdrop gate-backdrop"><div class="dialog gate" role="dialog" aria-modal="true" aria-label="${esc(g.title)}">` +
     `<h2>${esc(g.title)}</h2><div class="dialog-body">` +
     `<p>${esc(g.text)}</p>` +
-    `<ul class="gate-perks">` +
-    perk('review', 'Mọi ván được lưu, xem lại và chấm từng nước') +
-    perk('cards', 'Nước đi sai thành thẻ ôn tập riêng của bạn') +
-    perk('friends', 'Đấu online, có Elo, ghép người cùng trình độ') +
-    `</ul>` +
     `<div id="gate-google" class="google-btn google-slot"></div>` +
     `<p id="login-error" class="notice notice-danger" hidden></p>` +
-    `</div><div class="dialog-actions">` +
-    (g.guest ? `<button class="link-btn" data-gate-guest>${esc(g.guest)}</button>` : '') +
-    `<button class="link-btn" data-gate-close>Đóng</button>` +
-    `</div></div></div>`
+    `</div>` +
+    (g.guest ? `<div class="dialog-actions"><button class="link-btn" data-gate-guest>${esc(g.guest)}</button></div>` : '') +
+    `<button class="btn btn-icon end-close" data-gate-close aria-label="Đóng">${icon('close', 18)}</button>` +
+    `</div></div>`
   );
 }
 
@@ -237,6 +243,7 @@ function syncPrefsOnLogin(): void {
  */
 function onAuth(): void {
   syncPrefsOnLogin();
+  saveAfterLogin();
   const fresh = consumeJustLoggedIn();
   const g = currentGate();
   if (g && auth.user) closeGate();
@@ -565,7 +572,6 @@ document.addEventListener('click', (e) => {
   // Hộp mời đăng nhập: chơi luôn không lưu, hoặc đóng
   const g = currentGate();
   if (g && el.closest('[data-gate-guest]')) {
-    chooseGuest();
     closeGate();
     g.then();
     render();
@@ -757,9 +763,17 @@ document.addEventListener('click', (e) => {
 // Cùng lý do, bấm vào bàn cờ lúc chưa vào ván là bắt đầu ván ngay khi nhấn: bàn
 // cờ tự vẽ lại lúc nhấn chuột nên cú click không bao giờ tới được đây. Bắt ở pha
 // capture (trước bàn cờ), vì sau đó ô vừa bấm đã bị gỡ khỏi trang.
+/** Cú nhấn đang chờ xem là chạm hay vuốt (bàn to, trước ván). */
+let tap: { x: number; y: number; at: number } | null = null;
 document.addEventListener('pointerdown', (e) => {
-  if (!IS_MINI || e.button !== 0) return;
+  if (e.button !== 0) return;
   const t = e.target as HTMLElement;
+  // Bàn to, cầm Đen hay bốc thăm: chạm vào bàn cờ là vào ván (cầm Trắng thì cứ đi nước đầu)
+  // Chờ tới lúc nhấc tay mới tính: vuốt để cuộn trang cũng bắt đầu bằng một cú nhấn lên bàn
+  if (!IS_MINI) {
+    tap = PLAY_ROUTES.includes(route()) && t.closest('#board') && tapStarts() ? { x: e.clientX, y: e.clientY, at: performance.now() } : null;
+    return;
+  }
   if (miniCovered && t.closest('[data-mini-cover]')) {
     e.preventDefault();
     miniUncoveredAt = performance.now();
@@ -772,6 +786,19 @@ document.addEventListener('pointerdown', (e) => {
     render();
   }
 }, true);
+
+document.addEventListener(
+  'pointerup',
+  (e) => {
+    const t0 = tap;
+    tap = null;
+    if (!t0 || !tapStarts() || performance.now() - t0.at > 500 || Math.hypot(e.clientX - t0.x, e.clientY - t0.y) > 8) return;
+    startBotGame();
+    render();
+  },
+  true,
+);
+document.addEventListener('pointercancel', () => (tap = null), true);
 
 /* ---------------- Phím tắt ---------------- */
 
@@ -828,13 +855,13 @@ if (IS_MINI) {
   // Bàn cờ nổi để chơi ở chỗ làm: không kêu, không hỏi đăng nhập (đã đăng nhập
   // thì ván vẫn được lưu), và nhận ván với máy đang dở từ trang chính.
   muteHere();
-  chooseGuest();
   setPlayMode(MINI_MODE);
   if (MINI_MODE === 'machine') {
     const h = takeHandoff<PlayHandoff>();
     if (h) importPlayState(h);
   }
 } else {
+  resumeSavedGame();
   initPwa(() => {
     if (settingsOpen) render();
   });

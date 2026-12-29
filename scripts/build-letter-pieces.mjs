@@ -9,6 +9,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const OUT = 'public/pieces/sets';
+// Nét chữ đã tách sẵn từ IBM Plex Sans 600 (scripts/letter-glyphs.py): cỡ 100, tâm ở (0, 0)
+const GLYPHS = JSON.parse(readFileSync('scripts/letter-glyphs.json', 'utf8'));
 const LETTER = { k: 'K', q: 'Q', r: 'R', b: 'B', n: 'N', p: 'P' };
 
 // Quân Trắng: đĩa trắng ngà, viền và chữ gần đen. Quân Đen: đĩa xám than, chữ trắng ngà,
@@ -19,6 +21,10 @@ const STYLE = {
   b: { fill: '#141311', stroke: '#8d8a83', ink: '#f3f1ea' },
 };
 
+// Canh theo khung chữ thì bụng q, p nằm cao còn bụng b, k tụt xuống: bù một nửa cho cả hàng
+// quân Đen trông thẳng (đơn vị của viewBox 50)
+const NUDGE = { p: 1, q: 1, b: -1, k: -1 };
+
 function symbol(side, kind) {
   const s = STYLE[side];
   const ch = side === 'w' ? LETTER[kind] : LETTER[kind].toLowerCase();
@@ -26,8 +32,7 @@ function symbol(side, kind) {
   return (
     `<symbol id="${side}${kind}" viewBox="0 0 50 50">` +
     `<circle cx="25" cy="25" r="16.5" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.6"/>` +
-    `<text x="25" y="25" dy=".35em" text-anchor="middle" font-family="'IBM Plex Sans', 'Segoe UI', Arial, sans-serif" ` +
-    `font-size="${size}" font-weight="600" fill="${s.ink}">${ch}</text></symbol>`
+    `<path transform="translate(25 ${25 + (NUDGE[ch] ?? 0)}) scale(${size / 100})" fill="${s.ink}" d="${GLYPHS[ch]}"/></symbol>`
   );
 }
 

@@ -22,6 +22,10 @@ const NỀN = {
   framework: 'vite',
   buildCommand: 'npm run build',
   outputDirectory: 'dist',
+  // Push lên GitHub KHÔNG tự deploy: bản deploy từ git từng đè lên bản của script này bằng
+  // một vercel.json thiếu đường dẫn và header (link /van/... thành 404, mất CSP, 12/2026),
+  // lại không đi qua cổng thiết kế. Chỉ `npm run deploy` mới đưa bản mới lên.
+  git: { deploymentEnabled: false },
 };
 
 /** Đọc PUBLIC_UPSTREAM từ môi trường, không có thì thử .env.chess. */
@@ -86,6 +90,11 @@ if (lên) {
 // Header bảo mật (CSP, chặn nhúng iframe...) cho mọi đường dẫn — scripts/security-headers.mjs
 cấu.headers = [{ source: '/(.*)', headers: securityHeaders(lên) }];
 
+// File này được commit nguyên vẹn, đừng trả về bản cũ sau khi deploy: nó phải luôn khớp với
+// bản đang chạy. Chỉ ghi lại cấu hình, không deploy: node scripts/deploy.mjs --config
+writeFileSync('vercel.json', JSON.stringify(cấu, null, 2) + '\n');
+if (process.argv.includes('--config')) process.exit(0);
+
 /**
  * Cổng thiết kế: không deploy khi giao diện còn lỗi theo danh sách cấm (docs/DESIGN.md
  * mục 2) mà máy đo được. Chạy trên đúng bản vừa build, qua `vite preview` (không có
@@ -134,9 +143,12 @@ async function cổngThiếtKế() {
 
 await cổngThiếtKế();
 
-writeFileSync('vercel.json', JSON.stringify(cấu, null, 2) + '\n');
-
 const r = spawnSync('npx', ['vercel', 'deploy', '--prod', '--yes'], { stdio: 'inherit', shell: true });
+// Mở lại trang thật: đúng bản vừa build, đủ header, đủ đường dẫn (scripts/check-live.mjs)
+if (r.status === 0) {
+  const sống = spawnSync('node', ['scripts/check-live.mjs'], { stdio: 'inherit', shell: true });
+  if (sống.status !== 0) process.exit(1);
+}
 // Deploy xong: báo Bing các trang mới/vừa sửa (scripts/indexnow.mjs; lỗi cũng không làm hỏng deploy)
 if (r.status === 0) spawnSync('node', ['scripts/indexnow.mjs'], { stdio: 'inherit', shell: true });
 process.exit(r.status ?? 1);

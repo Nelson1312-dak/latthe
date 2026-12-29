@@ -16,7 +16,7 @@ const MOTIF_TEXT: Record<MotifKind, (f: Facts, m: Facts['the'][number]) => strin
     `${m.piece} đối thủ nhảy vào ${m.square} là đòn đôi: cùng lúc nhắm ${(m.targets ?? []).join(' và ')}. Chỉ cứu được một quân.`,
   missedCapture: (_f, m) => `Bạn bỏ lỡ nước ${m.san}: ${m.piece} ở ${m.square} đang không ai bảo vệ.`,
   backRank: (_f, m) =>
-    `Vua ở ${m.square} bị chính Tốt nhà chắn hết đường thoát. Một quân nặng xuống hàng cuối là thành chiếu hết.`,
+    `Vua ở ${m.square} bị chính Tốt nhà chắn hết đường thoát, mà đối thủ đã xuống được hàng cuối. Đẩy một Tốt cạnh Vua để có lỗ thở.`,
   badTrade: (f) =>
     `Cuộc đổi quân này làm bạn thiệt ${Math.abs((f.vatChat?.sau ?? 0) - (f.vatChat?.truoc ?? 0))} điểm quân.`,
 };

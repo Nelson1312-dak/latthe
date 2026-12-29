@@ -2,7 +2,7 @@
 // kết quả không phụ thuộc vào Stockfish bản nào.
 import { describe, expect, it, vi } from 'vitest';
 import { Chess } from 'chess.js';
-import { reviewGame, ReviewCancelled, mistakesOf, type Analyser } from '../src/analysis/review.ts';
+import { repairMateEnd, reviewGame, ReviewCancelled, mistakesOf, type Analyser } from '../src/analysis/review.ts';
 import type { Score } from '../shared/winrate.ts';
 
 /** PGN từ một dãy nước SAN. */
@@ -116,5 +116,26 @@ describe('mistakesOf', () => {
     expect(mistakesOf(r).length).toBeGreaterThan(0);
     expect(mistakesOf(r).every((m) => ['blunder', 'mistake', 'miss'].includes(m.cls))).toBe(true);
     expect(mistakesOf(r, 'w').every((m) => m.side === 'w')).toBe(true);
+  });
+});
+
+describe('nước chiếu hết', () => {
+  // Như Stockfish thật: thế đã hết cờ thì không trả dòng nào
+  const engine: Analyser = {
+    analyse: async (fen) => ({ lines: new Chess(fen).isGameOver() ? [] : [{ uci: 'h5f7', score: { mate: 1 } }] }),
+  };
+  const pgn = pgnOf('e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6', 'Qxf7#');
+
+  it('được 100 điểm chính xác, không bị coi là thế ngang', async () => {
+    const last = (await reviewGame(pgn, engine)).moves.at(-1)!;
+    expect(last.scoreAfter).toEqual({ mate: 1 });
+    expect(last.accuracy).toBe(100);
+  });
+
+  it('bản chấm cũ đã lưu sai thì chữa lại lúc đọc', async () => {
+    const đúng = await reviewGame(pgn, engine);
+    const cũ = { ...đúng, moves: đúng.moves.map((m, i) => (i === 6 ? { ...m, scoreAfter: { cp: 0 }, accuracy: 8.5 } : m)), accuracy: { w: 1, b: đúng.accuracy.b } };
+    expect(repairMateEnd(cũ)).toEqual(đúng);
+    expect(repairMateEnd(đúng)).toBe(đúng);
   });
 });

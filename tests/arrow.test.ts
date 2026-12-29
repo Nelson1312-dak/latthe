@@ -1,6 +1,6 @@
 // Mũi tên phải đi theo đúng cách quân cờ đi.
-import { describe, expect, it } from 'vitest';
-import { arrowPath, arrowShape } from '../src/board/Board.ts';
+import { afterEach, describe, expect, it } from 'vitest';
+import { arrowPath, arrowShape, arrowSizeFor, setDiscPieces } from '../src/board/Board.ts';
 
 /** Tách chuỗi polyline thành các điểm, làm tròn cho dễ so. */
 const pts = (s: string | null) =>
@@ -97,5 +97,20 @@ describe('hình mũi tên', () => {
     // f3 ở cột 5, hàng thứ 3 từ dưới: tâm (275, 275). Mũi nhọn dừng sát tâm, cùng hàng.
     expect(tip[1]).toBeCloseTo(275, 0);
     expect(tip[0]).toBeGreaterThan(275);
+  });
+});
+
+describe('mũi tên trên bộ quân Chữ cái', () => {
+  afterEach(() => setDiscPieces(false));
+  it('dừng ở mép đĩa khi ô đích có quân, và không bị lộn ngược khi hai quân sát nhau', () => {
+    setDiscPieces(true);
+    const size = arrowSizeFor({ width: 7, headLen: 16, headWidth: 20, startGap: 10, tipGap: 5 }, true, true);
+    // e4 -> e5: tâm ô đích ở y = 175; đĩa bán kính 16,5
+    const s = arrowShape('e4', 'e5', 'w', size)!;
+    const [chân1, mũi] = s.head.split(' ').map((p) => p.split(',').map(Number));
+    expect(mũi[1]).toBeGreaterThanOrEqual(175 + 16);
+    expect(chân1[1]).toBeGreaterThan(mũi[1]);
+    const [đầu, cuối] = s.shaft.split(' ').map((p) => p.split(',').map(Number));
+    expect(đầu[1]).toBeGreaterThan(cuối[1]);
   });
 });
