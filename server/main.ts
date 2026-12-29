@@ -14,6 +14,24 @@ import { KEEP_GAMES, insertGame, listGames, parseNewGame } from './games.ts';
 import { countCards, dueCards, getReview, makeCards, parseReview, saveReview } from './reviews.ts';
 import { advise, explain, ollamaAlive, queueDepth } from './advisor.ts';
 import { coachReport, communityReport } from './coach.ts';
+import {
+  STUDENT_COOKIE,
+  answerTask,
+  classDetail,
+  createClass,
+  createTask,
+  deleteClass,
+  deleteTask,
+  joinClass,
+  listClasses,
+  ownClass,
+  rejoinCode,
+  removeStudent,
+  studentCookie,
+  studentFor,
+  studentHome,
+  studentTask,
+} from './classes.ts';
 import { presenceBeat, presenceNow } from './presence.ts';
 import { saveInsight, startAnalyst } from './analyst.ts';
 import { pickPuzzle, puzzleById, puzzleCount, puzzleStats, recentAttemptIds, recordAttempt, themeCounts } from './puzzles.ts';
@@ -594,6 +612,80 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string): Pro
     return json(res, 200, { themes: themeCounts(db), kho: puzzleCount(db) });
   }
 
+  /* ---- Lớp học cờ: phía thầy cô ---- */
+
+  if (path === '/api/classes' && (method === 'GET' || method === 'POST')) {
+    const user = currentUser(req);
+    if (!user) return json(res, 401, { error: 'Chưa đăng nhập' });
+    if (method === 'GET') return json(res, 200, { classes: listClasses(db, user.id) });
+    const body = await readJson(req, 1024).catch(() => ({}) as Record<string, unknown>);
+    const r = createClass(db, user.id, body.name);
+    return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 201, r);
+  }
+
+  const lớp = /^\/api\/classes\/(\d{1,12})(?:\/(tasks|students)(?:\/(\d{1,12})(\/rejoin)?)?)?$/.exec(path);
+  if (lớp) {
+    const user = currentUser(req);
+    if (!user) return json(res, 401, { error: 'Chưa đăng nhập' });
+    const c = ownClass(db, user.id, Number(lớp[1]));
+    if (!c) return json(res, 404, { error: 'Không có lớp này' });
+    const [, , nhóm, mã, vàoLại] = lớp;
+    if (!nhóm && method === 'GET') return json(res, 200, classDetail(db, c));
+    if (!nhóm && method === 'DELETE') {
+      const body = await readJson(req, 256).catch(() => ({}) as Record<string, unknown>);
+      if (body.confirm !== true) return json(res, 400, { error: 'Thiếu xác nhận' });
+      deleteClass(db, c.id);
+      return json(res, 200, { ok: true });
+    }
+    if (nhóm === 'tasks' && !mã && method === 'POST') {
+      const r = createTask(db, c.id, await readJson(req, 1024).catch(() => ({}) as Record<string, unknown>));
+      return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 201, r);
+    }
+    if (nhóm === 'tasks' && mã && !vàoLại && method === 'DELETE') {
+      return deleteTask(db, c.id, Number(mã)) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'Không có lượt giao này' });
+    }
+    if (nhóm === 'students' && mã && !vàoLại && method === 'DELETE') {
+      return removeStudent(db, c.id, Number(mã)) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'Không có bạn này' });
+    }
+    if (nhóm === 'students' && mã && vàoLại && method === 'POST') {
+      const code = rejoinCode(db, c.id, Number(mã));
+      return code ? json(res, 200, { code }) : json(res, 404, { error: 'Không có bạn này' });
+    }
+    return json(res, 405, { error: 'Không làm được' });
+  }
+
+  /* ---- Lớp học cờ: phía học sinh (không tài khoản, cookie riêng) ---- */
+
+  if (path === '/api/student/join' && method === 'POST') {
+    // Cả lớp có thể chung một mạng trường nên trần theo địa chỉ để rộng; trần chung chặn dò mã
+    if (quáGiới(req, 'join', 120, 600_000) || quáGiớiChung('join', 600, 600_000))
+      return json(res, 429, { error: 'Nhiều lượt vào quá, thử lại sau vài phút.' });
+    const body = await readJson(req, 1024).catch(() => ({}) as Record<string, unknown>);
+    const r = joinClass(db, body.code, body.name);
+    if (typeof r === 'string') return json(res, 400, { error: r });
+    return json(res, 201, { ok: true }, { 'set-cookie': studentCookie(r.token, isSecure(req)) });
+  }
+
+  if (path === '/api/student/leave' && method === 'POST') {
+    return json(res, 200, { ok: true }, { 'set-cookie': studentCookie(null, isSecure(req)) });
+  }
+
+  if (path === '/api/student' || path.startsWith('/api/student/')) {
+    const s = studentFor(db, readCookie(req.headers.cookie, STUDENT_COOKIE));
+    if (path === '/api/student' && method === 'GET') return json(res, 200, { student: s ? studentHome(db, s) : null });
+    if (!s) return json(res, 401, { error: 'Chưa vào lớp' });
+    const bài = /^\/api\/student\/tasks\/(\d{1,12})$/.exec(path);
+    if (bài && method === 'GET') {
+      const t = studentTask(db, s, Number(bài[1]));
+      return t ? json(res, 200, t) : json(res, 404, { error: 'Không có lượt giao này' });
+    }
+    if (bài && method === 'POST') {
+      const body = await readJson(req, 1024).catch(() => ({}) as Record<string, unknown>);
+      return json(res, 200, { saved: answerTask(db, s, Number(bài[1]), String(body.puzzle ?? ''), body.correct === true) });
+    }
+    return json(res, 404, { error: 'Không có' });
+  }
+
   /* ---- Bài học ---- */
 
   if (path === '/api/lessons' && method === 'GET') {
@@ -829,7 +921,7 @@ const server = createServer((req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`Server: http://${HOST}:${PORT}`);
-  console.log(`  database  data/chess.db`);
+  console.log(`  database  ${process.env.CHESS_DB ?? 'data/chess.db'}`);
   console.log(`  Google    ${GOOGLE_CLIENT_ID ? 'đã cấu hình' : 'CHƯA cấu hình (đặt GOOGLE_CLIENT_ID)'}`);
   console.log(`  đăng nhập thử  ${DEV_AUTH ? 'BẬT (AUTH_DEV=1)' : 'tắt'}`);
 });

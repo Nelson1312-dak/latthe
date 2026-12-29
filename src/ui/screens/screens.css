@@ -839,6 +839,9 @@ button.log-row {
 .task-done.is-wrong {
   color: var(--danger);
 }
+.task-answer {
+  color: var(--text-1);
+}
 
 /* ---------------- Bài học ---------------- */
 .lesson-list {
@@ -3292,5 +3295,233 @@ a.quick {
   .screen:has(> .game) .game-side .sheet > * {
     padding-left: 0;
     padding-right: 0;
+  }
+}
+
+/* ================= Lớp học cờ ================= */
+/* Link mang dáng nút thì không gạch chân như link trong câu */
+a.btn,
+a.btn:hover {
+  text-decoration: none;
+}
+.class-form .btn {
+  justify-content: center;
+}
+/* Link đứng riêng: đủ cao để chạm bằng ngón tay */
+.class-link,
+.rule-link.class-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.class-page {
+  display: grid;
+  gap: var(--s-3);
+}
+.class-page > *,
+.class-page p,
+.class-page .table-wrap {
+  min-width: 0;
+  margin-block: 0;
+}
+.class-page p.muted {
+  font-size: var(--fs-sm);
+}
+.class-page > .rule {
+  margin-top: var(--s-4);
+}
+.class-page > .btn {
+  justify-self: start;
+}
+.class-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s-3);
+}
+.class-form small {
+  color: var(--text-3);
+}
+.class-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.class-given {
+  color: var(--ok);
+}
+.class-form label {
+  display: grid;
+  gap: var(--s-1);
+  flex: 1 1 130px;
+  max-width: 260px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.class-form .field {
+  width: 100%;
+  height: 44px;
+  font-size: 16px; /* dưới 16px thì iPhone tự phóng to trang khi chạm vào ô */
+}
+.class-form .btn {
+  min-height: 44px;
+}
+.class-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+}
+.class-code p {
+  margin: 0;
+}
+.class-code .muted {
+  flex-basis: 100%;
+}
+.class-code-text,
+.class-code-input {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+}
+.class-code-text {
+  font-size: var(--fs-lg);
+  user-select: all;
+}
+.class-code-input {
+  text-transform: uppercase;
+}
+.class-rows {
+  border-top: 1px solid var(--line);
+}
+.sheet > .class-rows {
+  padding: 0;
+  border-top: 0;
+}
+.class-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+  min-height: 44px;
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-1);
+  text-decoration: none;
+}
+.sheet .class-row:last-child {
+  border-bottom: 0;
+}
+.class-row > b {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  flex: none;
+  max-width: 60%;
+}
+.class-row > span {
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  text-align: right;
+}
+a.class-row > b {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+a.class-row:hover > b {
+  text-decoration-color: currentColor;
+}
+.class-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.class-table th,
+.class-table td {
+  height: 44px;
+  padding: var(--s-1) var(--s-3);
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.class-table thead th {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  vertical-align: bottom;
+}
+.class-table td small {
+  display: block;
+  font-weight: 400;
+}
+.class-table small {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.class-table thead small {
+  display: block;
+}
+/* Tên đứng yên khi vuốt ngang bảng trên điện thoại */
+.class-table th:first-child {
+  position: sticky;
+  left: 0;
+  padding-left: 0;
+  background: var(--bg-0);
+  text-align: left;
+}
+.class-table tbody th a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-1);
+}
+.class-table .is-none {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.class-table .is-weak,
+.class-facts .is-weak b {
+  color: var(--danger-text, var(--danger));
+  font-weight: 600;
+}
+.class-report {
+  max-width: 60ch;
+  white-space: pre-line;
+  user-select: all;
+}
+.class-danger {
+  margin-top: var(--s-4);
+}
+.class-danger .link-btn,
+.class-row .link-btn {
+  padding: 0;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 767px) {
+  /* Vừa ba lượt giao trong một màn; tên dài thì xuống dòng */
+  .class-table th,
+  .class-table td {
+    padding-inline: var(--s-2);
+  }
+  .class-table thead th {
+    min-width: 80px;
+    white-space: normal;
+  }
+  .class-table th:first-child {
+    max-width: 96px;
+    white-space: normal;
+  }
+  .class-form label {
+    flex-basis: calc(50% - var(--s-3));
+    max-width: none;
+  }
+  .class-join label,
+  .class-form .btn {
+    flex: 1 1 100%;
+  }
+  .class-facts {
+    grid-template-columns: 1fr;
   }
 }

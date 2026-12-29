@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const BASE = process.env.BASE ?? 'http://localhost:5173';
-const ROUTES = ['', 'choi', 'choi-may', 'xem-lai', 'on-tap', 'hoc', 'ban', 'tai-khoan', 'thiet-ke'];
+const ROUTES = ['', 'choi', 'choi-may', 'xem-lai', 'on-tap', 'hoc', 'lop', 'lop?id=mau', 'lop?id=mau&hs=3', 'vao-lop', 'ban', 'tai-khoan', 'thiet-ke'];
 const problems = [];
 const fail = (where, what) => problems.push(`${where}: ${what}`);
 
@@ -227,7 +227,32 @@ if (process.env.CHECK_NO_API !== '1') {
       await page.goto(`${BASE}/#/xem-lai?game=${id}`, { waitUntil: 'networkidle' });
       await page.waitForFunction(() => /chính xác/i.test(document.body.innerText), null, { timeout: 120000 }).catch(() => {});
     }
-    for (const route of ['', 'choi', 'on-tap', 'hoc', 'huan-luyen', 'tai-khoan', 'xem-lai', `xem-lai?game=${id}`]) {
+    // Lớp thật có học sinh và bài được giao: màn của thầy cô, của học sinh, và màn làm bài
+    const lớp = await page.evaluate(async () => {
+      const gọi = (u, b) =>
+        fetch(u, { method: b ? 'POST' : 'GET', headers: { 'content-type': 'application/json' }, body: b && JSON.stringify(b) }).then((r) => r.json());
+      const { classes } = await gọi('/api/classes');
+      const id = classes[0]?.id ?? (await gọi('/api/classes', { name: 'Rà giao diện' })).id;
+      const giao = await gọi(`/api/classes/${id}/tasks`, { theme: 'fork', level: 'de', count: 5, dueOn: null });
+      const { code, students, tasks } = await gọi(`/api/classes/${id}`);
+      await gọi('/api/student/join', { code, name: `Nguyễn Bảo ${Date.now() % 1e5}` });
+      return { id, task: giao.id ?? tasks[0]?.id, hs: students[0]?.id };
+    });
+    if (!lớp.task) console.log('(Kho bài tập của CSDL thử trống — bỏ qua màn làm bài của lớp)');
+    else {
+      // Bấm Gợi ý mà câu gợi ý nằm sau thanh điều hướng thì coi như nút hỏng (iPhone có thanh Safari)
+      await page.setViewportSize({ width: 390, height: 705 });
+      await page.goto(`${BASE}/#/on-tap?lop=${lớp.task}`, { waitUntil: 'networkidle' });
+      await page.getByRole('button', { name: 'Gợi ý' }).click();
+      const thừa = await page.evaluate(() => {
+        const p = document.querySelector('.pz-task').getBoundingClientRect();
+        return Math.round(p.bottom - document.querySelector('.nav').getBoundingClientRect().top);
+      });
+      if (thừa > 0) fail('làm bài của lớp', `câu gợi ý bị thanh điều hướng che ${thừa}px ở màn 390x705`);
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
+    const mànLớp = ['lop', `lop?id=${lớp.id}`, ...(lớp.hs ? [`lop?id=${lớp.id}&hs=${lớp.hs}`] : []), 'vao-lop', ...(lớp.task ? [`on-tap?lop=${lớp.task}`] : [])];
+    for (const route of [...mànLớp, '', 'choi', 'on-tap', 'hoc', 'huan-luyen', 'tai-khoan', 'xem-lai', `xem-lai?game=${id}`]) {
       await page.goto(`${BASE}/#/${route}`, { waitUntil: 'networkidle' });
       await page.waitForTimeout(500);
       const tràn = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, window.innerWidth) - 390);

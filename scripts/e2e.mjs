@@ -60,6 +60,126 @@ const kéo = async (p, từ, tới) => {
   await p.mouse.up();
 };
 
+/* 7. Người lạ lần đầu vào: đi quân là chơi, tải lại không mất ván, hết ván đăng nhập thì ván được lưu */
+async function khách() {
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => lỗiJS.push(`khách: ${e.message.slice(0, 140)}`));
+  // Server thử không có Google: giả là có, để lời mời đăng nhập hiện như trên trang thật
+  await p.route('**/api/me', async (r) => {
+    if (r.request().method() !== 'GET') return r.continue();
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...(await res.json()), googleClientId: 'thu' } });
+  });
+  const sốNước = () => p.evaluate(() => document.querySelectorAll('.move-list .move:not(.move-empty)').length);
+  await p.goto(`${GỐC}/#/`, { waitUntil: 'networkidle' });
+  // Cầm Đen: vuốt trên bàn để cuộn trang thì không được tự vào ván, chạm một cái thì vào
+  const vàoVán = () => p.locator('.game-bar').count();
+  await p.locator('[data-pick="b"]').click();
+  await kéo(p, 'e6', 'e3');
+  const vuốt = await vàoVán();
+  const chạm = await ô(p, 'e5');
+  await p.mouse.click(chạm.x, chạm.y);
+  await p.waitForTimeout(300);
+  ghi('khách cầm Đen: vuốt bàn không vào ván, chạm bàn thì vào', vuốt === 0 && (await vàoVán()) === 1);
+  await p.evaluate(() => localStorage.clear());
+  await p.reload({ waitUntil: 'networkidle' });
+  // Bàn cờ phải đứng yên suốt lượt máy nghĩ (từng nhảy 5px mỗi lượt trên điện thoại)
+  await p.evaluate(() => {
+    window.đỉnh = new Set();
+    const đo = () => {
+      const s = document.querySelector('#board svg');
+      if (s) window.đỉnh.add(Math.round(s.getBoundingClientRect().top + scrollY));
+      requestAnimationFrame(đo);
+    };
+    đo();
+  });
+  await kéo(p, 'e2', 'e4');
+  const đáp = await p.waitForFunction(() => document.querySelectorAll('.move-list .move:not(.move-empty)').length >= 2, null, { timeout: 15000 }).then(() => true).catch(() => false);
+  ghi('khách: đi thẳng nước đầu là vào ván, không bị hỏi đăng nhập', đáp && (await p.locator('.gate').count()) === 0);
+  const đỉnh = await p.evaluate(() => [...window.đỉnh]);
+  ghi('điện thoại: bàn cờ không nhảy từ lúc trước ván tới khi máy đáp', đỉnh.length === 1, đỉnh.join(', '));
+  const trước = await sốNước();
+  await p.reload({ waitUntil: 'networkidle' });
+  await p.waitForTimeout(500);
+  ghi('khách: tải lại trang vẫn còn ván đang đánh', trước >= 2 && (await sốNước()) === trước, `${trước} nước`);
+  if (await p.evaluate(async () => (await (await fetch('/api/me')).json()).devAuth)) {
+    await p.locator('.game-bar [data-act="resign"]').click();
+    await p.locator('.game-bar [data-act="resign"]').click();
+    const mời = p.locator('[data-save-login]');
+    await mời.waitFor({ timeout: 8000 }).catch(() => {});
+    await p.waitForTimeout(700);
+    ghi('khách: hết ván có lời mời đăng nhập để lưu và nút thử cấp thấp hơn', (await mời.count()) === 1 && (await p.locator('[data-try-level="2"]').count()) === 1);
+    await p.locator('[data-end-close]').click();
+    await p.evaluate(() => (location.hash = '#/tai-khoan'));
+    await p.locator('#dev-name').fill(`E2E-khach-${Date.now() % 1e6}`);
+    await p.getByRole('button', { name: 'Vào thử' }).click();
+    const lưu = await p.waitForFunction(async () => (await (await fetch('/api/games', { credentials: 'same-origin' })).json()).games?.length === 1, null, { timeout: 10000, polling: 500 }).then(() => true).catch(() => false);
+    ghi('khách: đăng nhập xong thì ván vừa đánh được lưu, đúng một lần', lưu);
+  }
+  await ctx.close();
+}
+
+/* 8. Lớp học cờ: thầy tạo lớp, giao bài; học sinh vào bằng mã, làm bài; thầy thấy kết quả */
+async function lớpHọc() {
+  const T = await mở(`E2E-thay-${Date.now() % 1e6}`);
+  if (T.đăngNhập) {
+    await T.p.goto(`${GỐC}/#/lop`);
+    await T.p.locator('[data-class-form="new"] input').fill('Lớp thử');
+    await T.p.getByRole('button', { name: 'Tạo lớp' }).click();
+    const mã = (await T.p.locator('.class-code-text').first().textContent({ timeout: 8000 })).trim();
+    await T.p.locator('[data-class-form="task"] select[name=theme]').selectOption('fork');
+    await T.p.getByRole('button', { name: 'Giao bài' }).click();
+    await T.p.locator('[data-class-ask="task"]').waitFor({ timeout: 8000 });
+
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+    const h = await ctx.newPage();
+    h.on('pageerror', (e) => lỗiJS.push(`học sinh: ${e.message.slice(0, 140)}`));
+    await h.goto(`${GỐC}/#/vao-lop?ma=${mã}`, { waitUntil: 'networkidle' });
+    await h.locator('input[name=name]').fill('Bin');
+    await h.getByRole('button', { name: 'Vào lớp' }).click();
+    const bài = h.getByRole('link', { name: 'Làm bài' });
+    await bài.waitFor({ timeout: 8000 });
+    ghi('lớp học: học sinh vào bằng mã, thấy bài được giao, không cần tài khoản', true);
+    const tải = h.waitForResponse((r) => /\/api\/student\/tasks\/\d+$/.test(r.url()) && r.request().method() === 'GET');
+    await bài.click();
+    const { puzzles } = await (await tải).json();
+    // Đi đúng lời giải bài đầu bằng cách kéo quân thật; các bài sau bấm Xem lời giải (tính là sai)
+    await h.locator('#board svg').waitFor();
+    await h.waitForTimeout(400);
+    const đen = puzzles[0].fen.split(' ')[1] === 'w'; // nước đầu là của đối phương
+    const lật = (sq) => (đen ? String.fromCharCode(201 - sq.charCodeAt(0)) + (9 - Number(sq[1])) : sq);
+    for (const m of puzzles[0].moves.filter((_, i) => i % 2 === 1)) {
+      await kéo(h, lật(m.slice(0, 2)), lật(m.slice(2, 4)));
+      await h.waitForTimeout(700);
+    }
+    const đúng = await h.locator('.task-done.is-right').waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+    ghi('lớp học: giải đúng bài đầu trên bàn cờ', đúng);
+    // Tải lại giữa chừng: vẫn ở bài của lớp, đi tiếp bài thứ hai
+    await h.reload({ waitUntil: 'networkidle' });
+    await h.locator('#board svg').waitFor();
+    for (let i = 1; i < puzzles.length; i++) {
+      await h.getByRole('button', { name: 'Xem lời giải' }).click();
+      await h.getByRole('button', { name: i === puzzles.length - 1 ? 'Xem kết quả' : 'Bài tiếp theo' }).click();
+      await h.waitForTimeout(250);
+    }
+    ghi('lớp học: làm hết bài thì báo xong', await h.getByText('đúng 1/5 bài ngay lần đầu').waitFor({ timeout: 5000 }).then(() => true).catch(() => false));
+    await h.getByRole('link', { name: 'Về lớp' }).click();
+    await h.getByRole('button', { name: 'Ra khỏi lớp trên máy này' }).click();
+    await h.getByRole('button', { name: 'Ở lại' }).click();
+    ghi('lớp học: ra khỏi lớp có hỏi lại, bấm Ở lại thì vẫn trong lớp', await h.getByText('đúng 1/5').isVisible());
+    await T.p.reload({ waitUntil: 'networkidle' });
+    const ôKQ = (await T.p.locator('.class-table tbody td').first().textContent({ timeout: 8000 })).trim();
+    ghi('lớp học: thầy thấy đúng kết quả của em', ôKQ === '1/5', ôKQ);
+    await ctx.close();
+  }
+  await T.ctx.close();
+}
+
+// Hai phần này không dính gì tới tài khoản và ván của các phần dưới: chạy cùng lúc cho nhanh
+const songSong = Promise.all([khách(), lớpHọc()]);
+songSong.catch(() => {}); // lỗi được ném lại ở chỗ await cuối
+
 /* 1. Sảnh là bàn cờ, chơi được ngay */
 const A = await mở('E2E-A');
 await A.p.waitForSelector('#board svg', { timeout: 30000 });
@@ -206,66 +326,7 @@ if (A.đăngNhập) {
   }
 }
 
-/* 7. Người lạ lần đầu vào: đi quân là chơi, tải lại không mất ván, hết ván đăng nhập thì ván được lưu */
-{
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
-  const p = await ctx.newPage();
-  p.on('pageerror', (e) => lỗiJS.push(`khách: ${e.message.slice(0, 140)}`));
-  // Server thử không có Google: giả là có, để lời mời đăng nhập hiện như trên trang thật
-  await p.route('**/api/me', async (r) => {
-    if (r.request().method() !== 'GET') return r.continue();
-    const res = await r.fetch();
-    await r.fulfill({ response: res, json: { ...(await res.json()), googleClientId: 'thu' } });
-  });
-  const sốNước = () => p.evaluate(() => document.querySelectorAll('.move-list .move:not(.move-empty)').length);
-  await p.goto(`${GỐC}/#/`, { waitUntil: 'networkidle' });
-  // Cầm Đen: vuốt trên bàn để cuộn trang thì không được tự vào ván, chạm một cái thì vào
-  const vàoVán = () => p.locator('.game-bar').count();
-  await p.locator('[data-pick="b"]').click();
-  await kéo(p, 'e6', 'e3');
-  const vuốt = await vàoVán();
-  const chạm = await ô(p, 'e5');
-  await p.mouse.click(chạm.x, chạm.y);
-  await p.waitForTimeout(300);
-  ghi('khách cầm Đen: vuốt bàn không vào ván, chạm bàn thì vào', vuốt === 0 && (await vàoVán()) === 1);
-  await p.evaluate(() => localStorage.clear());
-  await p.reload({ waitUntil: 'networkidle' });
-  // Bàn cờ phải đứng yên suốt lượt máy nghĩ (từng nhảy 5px mỗi lượt trên điện thoại)
-  await p.evaluate(() => {
-    window.đỉnh = new Set();
-    const đo = () => {
-      const s = document.querySelector('#board svg');
-      if (s) window.đỉnh.add(Math.round(s.getBoundingClientRect().top + scrollY));
-      requestAnimationFrame(đo);
-    };
-    đo();
-  });
-  await kéo(p, 'e2', 'e4');
-  const đáp = await p.waitForFunction(() => document.querySelectorAll('.move-list .move:not(.move-empty)').length >= 2, null, { timeout: 15000 }).then(() => true).catch(() => false);
-  ghi('khách: đi thẳng nước đầu là vào ván, không bị hỏi đăng nhập', đáp && (await p.locator('.gate').count()) === 0);
-  const đỉnh = await p.evaluate(() => [...window.đỉnh]);
-  ghi('điện thoại: bàn cờ không nhảy từ lúc trước ván tới khi máy đáp', đỉnh.length === 1, đỉnh.join(', '));
-  const trước = await sốNước();
-  await p.reload({ waitUntil: 'networkidle' });
-  await p.waitForTimeout(500);
-  ghi('khách: tải lại trang vẫn còn ván đang đánh', trước >= 2 && (await sốNước()) === trước, `${trước} nước`);
-  if (await p.evaluate(async () => (await (await fetch('/api/me')).json()).devAuth)) {
-    await p.locator('.game-bar [data-act="resign"]').click();
-    await p.locator('.game-bar [data-act="resign"]').click();
-    const mời = p.locator('[data-save-login]');
-    await mời.waitFor({ timeout: 8000 }).catch(() => {});
-    await p.waitForTimeout(700);
-    ghi('khách: hết ván có lời mời đăng nhập để lưu và nút thử cấp thấp hơn', (await mời.count()) === 1 && (await p.locator('[data-try-level="2"]').count()) === 1);
-    await p.locator('[data-end-close]').click();
-    await p.evaluate(() => (location.hash = '#/tai-khoan'));
-    await p.locator('#dev-name').fill(`E2E-khach-${Date.now() % 1e6}`);
-    await p.getByRole('button', { name: 'Vào thử' }).click();
-    const lưu = await p.waitForFunction(async () => (await (await fetch('/api/games', { credentials: 'same-origin' })).json()).games?.length === 1, null, { timeout: 10000, polling: 500 }).then(() => true).catch(() => false);
-    ghi('khách: đăng nhập xong thì ván vừa đánh được lưu, đúng một lần', lưu);
-  }
-  await ctx.close();
-}
-
+await songSong;
 ghi('không có lỗi JS nào', lỗiJS.length === 0, lỗiJS.join(' | '));
 await b.close();
 

@@ -11,6 +11,8 @@ import { auth } from '../../app/session.ts';
 import { icon } from '../icons.ts';
 import { button, notice, rule, sheet } from '../components/index.ts';
 import { startLesson } from './train.ts';
+import { classEntry } from './student.ts';
+import { inClass } from '../../app/classes.ts';
 
 let done = new Set<string>();
 let daHoi = false;
@@ -67,6 +69,7 @@ export function learn(): string {
     </div>
 
     ${auth.user ? '' : notice('Đăng nhập để lưu bài đã học.', 'locked', 'user')}
+    ${inClass() ? classEntry() : ''}
 
     ${
       coach?.lessons.length
@@ -85,6 +88,7 @@ export function learn(): string {
       return `${rule(ch, `<span class="rule-note">${sốXong}/${trong.length}</span>`)}
         ${sheet(`<div class="lesson-list">${trong.map(row).join('')}</div>`)}`;
     }).join('')}
+    ${inClass() ? '' : classEntry()}
   </div>`;
 }
 

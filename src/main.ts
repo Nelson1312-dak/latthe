@@ -33,7 +33,7 @@ import { homeSide, mountHome, resetHome } from './ui/screens/home.ts';
 import { handlePlayClick, mountPlay, play, playBar, setBotLevel } from './ui/screens/play.ts';
 import { playBot } from './ui/screens/play-bot.ts';
 import { handleReviewClick, mountReview, review } from './ui/screens/review.ts';
-import { handleTrainClick, mountTrain, startDaily, startLesson, startPuzzleId, train } from './ui/screens/train.ts';
+import { handleTrainClick, mountTrain, startDaily, startLesson, startPuzzleId, syncClassRun, train } from './ui/screens/train.ts';
 import { handleLearnClick, learn, mountLearn, resetLearn } from './ui/screens/learn.ts';
 import { handleOnlineClick, hasLiveGame, leaveOnline, markOnlineEndSeen, miniOnline, mountOnline, online, onlineBar } from './ui/screens/online.ts';
 import { playMode, setPlayMode } from './app/playmode.ts';
@@ -57,6 +57,8 @@ import {
 import { muteHere } from './app/sound.ts';
 import { account, handleAccountClick, mountAccount, resetAccount } from './ui/screens/account.ts';
 import { coachScreen, handleCoachClick, mountCoach, resetCoach } from './ui/screens/coach.ts';
+import { classroom, handleClassroomClick, handleClassroomSubmit, leaveClassroom, mountClassroom } from './ui/screens/classroom.ts';
+import { handleStudentClick, handleStudentSubmit, leaveStudentScreen, mountStudent, student } from './ui/screens/student.ts';
 import { specimen } from './ui/screens/specimen.ts';
 
 /** Tên app, đặt theo bộ với latbai.vn. Đổi ở đây là đổi cả header lẫn tiêu đề tab. */
@@ -74,6 +76,8 @@ const SCREENS: Record<string, Screen> = {
   'xem-lai': { title: 'Xem lại ván', render: review },
   'on-tap': { title: 'Ôn tập', render: train },
   hoc: { title: 'Học', render: learn },
+  lop: { title: 'Lớp học cờ', render: classroom },
+  'vao-lop': { title: 'Vào lớp', render: student },
   'huan-luyen': { title: 'Huấn luyện viên', render: coachScreen },
   'tai-khoan': { title: 'Hồ sơ', render: account },
   'thong-ke': { title: 'Thống kê', render: stats },
@@ -114,6 +118,13 @@ function topLink(route: string, label: string, name: IconName, current: string):
   );
 }
 
+/** Mục đang sáng trên thanh điều hướng. Lớp học cờ nằm trong mục Học. */
+const tabOf = (r: string) => {
+  const q = routeQuery();
+  const bàiCủaLớp = r === 'on-tap' && (q.has('lop') || q.has('chua'));
+  return r === '' ? 'choi' : r === 'lop' || r === 'vao-lop' || bàiCủaLớp ? 'hoc' : r;
+};
+
 /** Header chung: tên app bên trái, điều hướng ở giữa, tài khoản bên phải. */
 function siteHeader(current: string): string {
   return (
@@ -122,7 +133,7 @@ function siteHeader(current: string): string {
     `<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><use href="#brand-n"/></svg>` +
     `<span>${APP_NAME}</span></a>` +
     `<nav class="top-nav" aria-label="Chính">` +
-    NAV.map((n) => topLink(n.route, n.label, n.icon, current === '' ? 'choi' : current)).join('') +
+    NAV.map((n) => topLink(n.route, n.label, n.icon, tabOf(current))).join('') +
     (auth.user?.admin ? topLink('thong-ke', 'Thống kê', 'nav-stats', current) : '') +
     `</nav>` +
     // "Thiết kế" (trang mẫu của design system) không còn trên thanh điều hướng:
@@ -163,7 +174,7 @@ function siteFooter(): string {
 
 /** Thanh điều hướng dưới đáy, chỉ hiện trên điện thoại. */
 function bottomNav(r: string): string {
-  const current = r === '' ? 'choi' : r; // sảnh là tab Chơi, như siteHeader
+  const current = tabOf(r); // sảnh là tab Chơi, như siteHeader
   const item = (route: string, label: string, name: IconName) =>
     `<a class="nav-item${route === current ? ' is-active' : ''}" href="#/${route}">${icon(name, 22)}<span>${label}</span></a>`;
   return (
@@ -247,7 +258,8 @@ function onAuth(): void {
   const fresh = consumeJustLoggedIn();
   const g = currentGate();
   if (g && auth.user) closeGate();
-  if (fresh && needsWelcome()) {
+  // Thầy cô vừa đăng nhập để tạo lớp thì ở lại trang lớp, không kéo sang bàn cờ
+  if (fresh && needsWelcome() && route() !== 'lop') {
     welcomeOpen = true;
     afterWelcome = g?.then ?? null;
     // Đăng nhập từ trang Hồ sơ hay chỗ khác: về tab Chơi, hộp chào nổi trên bàn cờ
@@ -457,6 +469,10 @@ function render(): void {
     return;
   }
 
+  // Bài của lớp: #/on-tap?lop=<mã> (học sinh làm), ?chua=<bài> (thầy cô chữa). Để nguyên trên
+  // địa chỉ, tải lại trang vẫn đúng bài. Đứng trước các lối mở bài khác vì nó dọn bài cũ.
+  syncClassRun(routeName() === 'on-tap' ? routeQuery() : null);
+
   // Mở thẳng một bài học từ trang công khai: #/hoc?bai=<id>
   if (routeName() === 'hoc') {
     const bài = LESSONS.find((l) => l.id === routeQuery().get('bai'));
@@ -482,6 +498,8 @@ function render(): void {
   const r = route();
   if (mànTrước !== null && PLAY_ROUTES.includes(mànTrước) && !PLAY_ROUTES.includes(r)) leaveOnline();
   mànTrước = r;
+  if (r !== 'vao-lop') leaveStudentScreen();
+  if (r !== 'lop') leaveClassroom();
   const screen = SCREENS[r];
   // Trang chủ giữ nguyên tiêu đề trong index.html (tiêu đề cho Google, có từ khoá)
   document.title = r ? `${screen.title} · ${APP_NAME}` : TIÊU_ĐỀ_GỐC;
@@ -521,6 +539,8 @@ function render(): void {
   if (r === 'tai-khoan') mountAccount(render);
   if (r === 'thong-ke') mountStats(render);
   if (r === 'hoc') mountLearn(render);
+  if (r === 'lop') mountClassroom(render);
+  if (r === 'vao-lop') mountStudent(render);
   if (r === 'huan-luyen') mountCoach(render);
   if (r === '' || r === 'choi') mountHome(render);
   snapBoards(app);
@@ -596,6 +616,9 @@ document.addEventListener('click', (e) => {
     })
   )
     return;
+
+  if (route() === 'lop' && handleClassroomClick(el, render)) return;
+  if (route() === 'vao-lop' && handleStudentClick(el, render)) return;
 
   if (route() === 'thong-ke' && handleStatsClick(el, render)) return;
   if (route() === 'thong-ke' && el.closest('[data-stats-refresh]')) {
@@ -799,6 +822,16 @@ document.addEventListener(
   true,
 );
 document.addEventListener('pointercancel', () => (tap = null), true);
+
+/* ---------------- Gửi biểu mẫu (Lớp học cờ) ---------------- */
+
+document.addEventListener('submit', (e) => {
+  const f = e.target as HTMLFormElement;
+  if (!f.matches('[data-class-form]')) return;
+  e.preventDefault();
+  if (route() === 'lop') handleClassroomSubmit(f, render);
+  else handleStudentSubmit(f, render);
+});
 
 /* ---------------- Phím tắt ---------------- */
 

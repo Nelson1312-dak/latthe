@@ -26,6 +26,7 @@ const MÀN = [
   ['sanh', ''],
   ['choi', 'choi'],
   ['hoc', 'hoc'],
+  ['lop-mau', 'lop?id=mau'],
   // Không chụp trang Tài khoản của khách: nút Google tải từ ngoài, mỗi lần hiện một khác
   ['thiet-ke', 'thiet-ke'],
   ['cai-dat', 'choi', 'settings'],

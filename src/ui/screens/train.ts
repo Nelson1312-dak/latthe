@@ -2,7 +2,7 @@
 //
 // Thẻ lỗi quan trọng hơn bài tập chung: đó là chỗ bạn thật sự đã sai.
 
-import { boardSvg } from '../../board/Board.ts';
+import { boardSvg, type Arrow } from '../../board/Board.ts';
 import { answerDaily, currentDaily, loadDaily } from '../../app/daily.ts';
 import { BoardView } from '../../board/BoardView.ts';
 import { Game, type Side, type Square } from '../../../shared/chess.ts';
@@ -20,6 +20,8 @@ import {
 } from '../../app/training.ts';
 import { button, figurine, notice, pieceGlyph, sheet, toolbar } from '../components/index.ts';
 import type { PieceCode } from '../../../shared/fen.ts';
+import { answerTask, studentHome, studentTask } from '../../app/classes.ts';
+import { byDue, CLASS_THEMES } from '../../../shared/classes.ts';
 import { markLessonDone } from '../../app/training.ts';
 import { LESSONS, type Lesson } from '../../training/lessons.ts';
 
@@ -67,6 +69,50 @@ let loadedOnce = false;
 let lesson: Lesson | null = null;
 let lessonDone = 0;
 let lessonIntroShown = false;
+
+/**
+ * Bài của lớp. Học sinh làm bài được giao (#/on-tap?lop=<mã>), hoặc thầy cô mở một bài để
+ * chữa (#/on-tap?chua=<bài>&ve=<lớp>): không chấm, không tính Elo. `puzzles` null: chưa lấy về.
+ */
+interface ClassRun {
+  key: string;
+  id: number;
+  theme: string;
+  count: number;
+  done: number;
+  puzzles: Puzzle[] | null;
+  review?: { puzzle: string; label: string };
+  back: string;
+  error?: string;
+  /** Có khi đã làm hết: đúng mấy bài, còn lượt nào chưa làm. */
+  end?: { correct: number; next?: { id: number; theme: string } };
+}
+let classRun: ClassRun | null = null;
+
+/** Gọi trước mỗi lần vẽ, với phần ?... của địa chỉ (null: không ở màn Ôn tập). */
+export function syncClassRun(q: URLSearchParams | null): void {
+  const id = Number(q?.get('lop')) || 0;
+  const chữa = q?.get('chua') ?? '';
+  const key = chữa ? `chua:${chữa}` : id ? `lop:${id}` : '';
+  if ((classRun?.key ?? '') === key) return;
+  classRun = null;
+  if (key) {
+    classRun = { key, id, theme: '', count: 0, done: 0, puzzles: null, back: '#/vao-lop' };
+    if (chữa) {
+      const chủĐề = q!.get('chu-de') ?? '';
+      const nhãn = (CLASS_THEMES as readonly string[]).includes(chủĐề) ? themeName(chủĐề) : 'Bài của lớp';
+      const số = Number(q!.get('so')) || 0;
+      classRun.review = { puzzle: chữa, label: số ? `${nhãn} · bài ${số}` : nhãn };
+      classRun.back = q!.get('ve') === 'mau' ? '#/lop?id=mau' : `#/lop?id=${Number(q!.get('ve')) || ''}`;
+    }
+  }
+  lesson = null;
+  theme = undefined;
+  handedPuzzle = null;
+  queue = [];
+  loadedOnce = false;
+  phase = 'loading';
+}
 
 /** Bắt đầu một bài học; màn Ôn tập sẽ chạy bài tập của bài đó. */
 export function startLesson(l: Lesson): void {
@@ -122,6 +168,11 @@ async function loadNext(rerender: () => void): Promise<void> {
   lastResult = null;
   rerender();
 
+  if (classRun) {
+    await loadClassPuzzle(classRun, rerender);
+    return;
+  }
+
   // Thẻ lỗi của mình luôn được ưu tiên — trừ khi đang học một bài cụ thể, hoặc
   // vừa bấm vào một bài cụ thể ở Sảnh
   if (!lesson && !handedPuzzle && !handedId && !queue.length && auth.user) {
@@ -159,22 +210,54 @@ async function loadNext(rerender: () => void): Promise<void> {
     rerender();
     return;
   }
+  openPuzzle(r.puzzle, r.puzzle.id === dailyId ? 'Bài tập của ngày' : (r.puzzle.themes.map(themeName)[0] ?? 'Bài tập'));
+  rerender();
+}
+
+async function loadClassPuzzle(run: ClassRun, rerender: () => void): Promise<void> {
+  try {
+    if (!run.puzzles && run.review) {
+      const { puzzle } = await puzzleById(run.review.puzzle);
+      if (!puzzle) throw new Error('Không mở được bài này. Kiểm tra mạng rồi thử lại.');
+      run.puzzles = [puzzle];
+    } else if (!run.puzzles) {
+      const t = await studentTask(run.id);
+      Object.assign(run, { theme: t.theme, count: t.count, done: t.done, puzzles: t.puzzles });
+    }
+    if (!run.puzzles?.length) {
+      const tasks = (await studentHome())?.tasks ?? [];
+      const next = byDue(tasks.filter((t) => t.done < t.count && t.id !== run.id))[0];
+      run.end = { correct: tasks.find((t) => t.id === run.id)?.correct ?? 0, next };
+    }
+  } catch (e) {
+    run.error = (e as Error).message;
+  }
+  if (classRun !== run) return; // đã sang việc khác trong lúc chờ
+  const p = run.error ? undefined : run.puzzles?.shift();
+  if (p) openPuzzle(p, run.review?.label ?? `${themeName(run.theme)} · bài ${run.done + 1}/${run.count}`);
+  else {
+    task = null;
+    phase = 'empty';
+  }
+  rerender();
+}
+
+function openPuzzle(p: Puzzle, label: string): void {
   // Nước đầu trong dữ liệu Lichess là của đối phương; đi sẵn rồi mới tới lượt người học
-  const game = new Game(r.puzzle.fen);
-  const first = r.puzzle.moves[0];
+  const game = new Game(p.fen);
+  const first = p.moves[0];
   game.move(first.slice(0, 2) as Square, first.slice(2, 4) as Square, first[4]);
   task = {
     kind: 'puzzle',
     game,
     side: game.turn,
-    solution: r.puzzle.moves.slice(1),
+    solution: p.moves.slice(1),
     step: 0,
-    label: r.puzzle.id === dailyId ? 'Bài tập của ngày' : (r.puzzle.themes.map(themeName)[0] ?? 'Bài tập'),
-    rating: r.puzzle.rating,
-    puzzle: r.puzzle,
+    label,
+    rating: p.rating,
+    puzzle: p,
   };
   phase = 'solving';
-  rerender();
 }
 
 /* ---------------- Chấm một nước ---------------- */
@@ -237,18 +320,34 @@ async function finish(correct: boolean, rerender: () => void): Promise<void> {
     if (lessonDone >= lesson.count) void markLessonDone(lesson.id);
   }
 
-  if (task.kind === 'card' && task.card) {
+  if (classRun && task.puzzle) {
+    // Bài của lớp: chỉ ghi cho lớp, không đụng Elo bài tập của tài khoản đang đăng nhập
+    const run = classRun;
+    let lưu = '';
+    if (!run.review) {
+      run.done++;
+      try {
+        await answerTask(run.id, task.puzzle.id, tínhĐúng);
+      } catch {
+        lưu = ' Chưa gửi được kết quả cho thầy cô, kiểm tra mạng rồi mở lại bài này.';
+      }
+    }
+    lastResult = {
+      correct,
+      text: (correct ? (hintShown ? (run.review ? 'Đúng rồi.' : 'Đúng, nhưng có xem gợi ý nên chưa tính.') : 'Đúng ngay lần đầu.') : 'Chưa đúng.') + lưu,
+    };
+  } else if (task.kind === 'card' && task.card) {
     await answerCard(task.card.id, tínhĐúng);
     lastResult = {
       correct,
-      text: correct ? 'Đúng rồi. Thẻ này sẽ quay lại sau một thời gian dài hơn.' : `Nước đúng là ${task.card.best_san}.`,
+      text: correct ? 'Đúng rồi. Thẻ này sẽ quay lại sau một thời gian dài hơn.' : 'Chưa đúng.',
     };
   } else if (task.puzzle && auth.user) {
     const r = await answerPuzzle(task.puzzle.id, task.puzzle.rating, tínhĐúng);
     eloBàiTập = r.rating;
     lastResult = {
       correct,
-      text: correct ? `Đúng rồi. Độ khó của bạn: ${r.rating}.` : 'Chưa đúng. Xem lời giải rồi thử bài khác nhé.',
+      text: correct ? `Đúng rồi. Độ khó của bạn: ${r.rating}.` : 'Chưa đúng.',
     };
   } else {
     lastResult = { correct, text: correct ? 'Đúng rồi.' : 'Chưa đúng.' };
@@ -277,7 +376,7 @@ async function finish(correct: boolean, rerender: () => void): Promise<void> {
  */
 function dailyLink(): string {
   const d = currentDaily();
-  if (!d?.puzzle || d.me?.done || lesson || dailyId === d.puzzle.id || task?.puzzle?.id === d.puzzle.id) return '';
+  if (!d?.puzzle || d.me?.done || lesson || classRun || dailyId === d.puzzle.id || task?.puzzle?.id === d.puzzle.id) return '';
   const chuỗi = d.me?.streak ? ` · giữ chuỗi ${d.me.streak} ngày` : '';
   // Một dòng chữ bấm được như "Hai người một máy" ở bảng chơi: lối phụ, không tranh với Gợi ý
   return `<button class="link-btn" data-daily>Bài tập của ngày${chuỗi}</button>`;
@@ -287,9 +386,11 @@ let hỏiNgày = false;
 
 export function train(): string {
   const head = `<div class="screen-head play-head">
-    <h1>${lesson ? lesson.title : 'Ôn tập'}</h1>
+    <h1>${classRun ? 'Bài của lớp' : lesson ? lesson.title : 'Ôn tập'}</h1>
     <span class="head-meta">${
-      lesson
+      classRun
+        ? 'Bài của lớp' // chủ đề và số bài đã có ngay dưới, cạnh "Trắng đi"
+        : lesson
         ? `${lesson.chapter} · ${lessonDone}/${lesson.count} bài tập`
         : // Đây là dòng tiêu đề của cột phải: ngắn và viết hoa đầu câu. Số bài đã
           // làm hôm nay đã có trong bảng "Hôm nay" ngay bên dưới.
@@ -298,11 +399,25 @@ export function train(): string {
           : 'Bài tập'
     }</span>
     ${toolbar(
-      lesson
+      classRun
+        ? [`<a class="btn btn-text" href="${classRun.back}"><span>Về lớp</span></a>`]
+        : lesson
         ? [button({ label: 'Thoát bài học', kind: 'text', icon: 'close' })]
         : [button({ label: 'Bài khác', icon: 'cards' })],
     )}
   </div>`;
+
+  if (classRun && phase === 'empty') {
+    const { error, end, back, count } = classRun;
+    return `<div class="screen screen-narrow class-page">
+      <div class="screen-head"><h1>${error ? 'Bài của lớp' : 'Xong bài'}</h1></div>
+      ${error ? notice(error, 'danger') : `<p class="prose">${themeName(classRun.theme)}: đúng ${end?.correct ?? 0}/${count} bài ngay lần đầu.</p>`}
+      <div class="class-actions">
+        ${end?.next ? `<a class="btn btn-primary" href="#/on-tap?lop=${end.next.id}"><span>Làm tiếp: ${themeName(end.next.theme)}</span></a>` : ''}
+        <a class="btn ${end?.next ? 'btn-secondary' : 'btn-primary'}" href="${back}"><span>Về lớp</span></a>
+      </div>
+    </div>`;
+  }
 
   // Đọc phần giải thích trước, rồi mới làm bài tập
   if (lesson && !lessonIntroShown) {
@@ -372,13 +487,15 @@ export function train(): string {
           </div>`,
           done
             ? `<p class="task-done ${lastResult?.correct ? 'is-right' : 'is-wrong'}">
-                 <b>${lastResult?.correct ? 'Đúng' : 'Chưa đúng'}</b> — ${lastResult?.text ?? ''}
+                 ${lastResult?.text ?? ''}${
+                   lastResult && !lastResult.correct ? ` <span class="task-answer">Nước đúng: ${figurine(sanOfSolution(), t.side)}</span>` : ''
+                 }
                </p>`
             : `<p class="pz-task">${
-                t.kind === 'card' ? 'Thế cờ bạn từng đi sai. Tìm nước tốt hơn.' : 'Tìm nước mạnh nhất.'
+                hintShown ? `Hãy nhìn con ${pieceOfSolution()}.` : t.kind === 'card' ? 'Thế cờ bạn từng đi sai. Tìm nước tốt hơn.' : 'Tìm nước mạnh nhất.'
               }</p>`,
           // Số liệu thật của người chơi, không bày số 0: Elo bài tập, dãy kết quả vừa làm
-          auth.user || gầnĐây.length || cardCount.due > 0
+          !classRun && (auth.user || gầnĐây.length || cardCount.due > 0)
             ? `<dl class="facts facts-compact">
                 ${auth.user ? `<div class="fact"><dt>Elo bài tập</dt><dd><b class="mono">${eloBàiTập ?? auth.user.puzzleRating}</b></dd></div>` : ''}
                 ${cardCount.due - doneToday > 0 ? `<div class="fact"><dt>Thẻ lỗi đến hạn</dt><dd><b class="mono">${cardCount.due - doneToday}</b></dd></div>` : ''}
@@ -394,25 +511,26 @@ export function train(): string {
           `<div class="puzzle-bar">
             ${
               done
-                ? button({ label: 'Bài tiếp theo', kind: 'primary', icon: 'next' })
+                ? classRun?.review
+                  ? `<a class="btn btn-primary" href="${classRun.back}"><span>Về lớp</span></a>`
+                  : button({ label: classRun && !classRun.puzzles?.length ? 'Xem kết quả' : 'Bài tiếp theo', kind: 'primary', icon: 'next' })
                 : button({ label: hintShown ? 'Đã xem gợi ý' : 'Gợi ý', icon: 'hint', disabled: hintShown })
             }
             <span class="spacer"></span>
             ${done ? '' : button({ label: 'Xem lời giải', kind: 'text' })}
-            ${done || lesson ? '' : `<span class="only-narrow">${button({ label: 'Bài khác', kind: 'text' })}</span>`}
+            ${classRun && !(classRun.review && done) ? `<a class="btn btn-text only-narrow" href="${classRun.back}"><span>Về lớp</span></a>` : ''}
+            ${done || lesson || classRun ? '' : `<span class="only-narrow">${button({ label: 'Bài khác', kind: 'text' })}</span>`}
           </div>`,
-          hintShown || done
-            ? `<p class="prose">${
-                done && !lastResult?.correct
-                  ? `Nước đúng: ${figurine(sanOfSolution(), t.side)}`
-                  : `Hãy nhìn con ${pieceOfSolution()}.`
-              }</p>`
-            : '',
           dailyLink(),
         )}
       </div>
     </div>
   </div>`;
+}
+
+function solutionArrow(): Arrow[] {
+  const uci = task?.solution[task.step];
+  return uci ? [{ from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square }] : [];
 }
 
 /** Ký hiệu nước đúng, tính từ thế cờ hiện tại của bài. */
@@ -465,6 +583,8 @@ export function mountTrain(rerender: () => void): void {
     lastMove: last ? [last.from, last.to] : undefined,
     check: task.game.checkedKing ?? undefined,
     label: 'Bàn cờ bài tập',
+    // Làm sai: chỉ nước đúng ngay trên bàn, khỏi phải đọc ký hiệu
+    arrows: phase === 'wrong' ? solutionArrow() : undefined,
   });
 }
 
@@ -489,6 +609,7 @@ export function handleTrainClick(target: HTMLElement, rerender: () => void): boo
       location.hash = '#/hoc';
     },
     'Bài tiếp theo': () => void loadNext(rerender),
+    'Xem kết quả': () => void loadNext(rerender),
     'Bài khác': () => void loadNext(rerender),
     'Gợi ý': () => {
       hintShown = true;
