@@ -10,7 +10,7 @@ vẫn chơi với máy được.
 | Task (Task Scheduler) | Khi nào | Làm gì |
 |---|---|---|
 | `LatCo-Server` | Đăng nhập Windows + kiểm mỗi 15 phút | Chạy `scripts/public.mjs --tunnel=ngrok` |
-| `LatCo-Backup` | 2 giờ sáng mỗi ngày (máy tắt thì chạy khi bật lại) | Sao lưu database vào `data/backup/`, giữ 14 bản |
+| `LatCo-Backup` | 2 giờ sáng mỗi ngày (máy tắt thì chạy khi bật lại) | Sao lưu database vào `data/backup/`, chép thêm sang `C:\Users\ADMIN\LatCo-sao-luu` (ổ cứng khác), mỗi nơi giữ 14 bản |
 
 `scripts/public.mjs` là "người canh":
 
@@ -57,9 +57,20 @@ header bảo mật (phát hiện 28/12/2026).
 - **Máy ngủ.** Đặt Windows: Settings → System → Power → *Sleep: Never* khi cắm sạc.
 - **Máy khởi động lại mà không ai đăng nhập.** Task chạy theo phiên đăng nhập,
   nên cần đăng nhập Windows (hoặc bật tự đăng nhập).
-- **Ổ cứng hỏng.** Bản sao lưu nằm cùng ổ. Nên chép thêm ra chỗ khác (OneDrive,
-  ổ ngoài) — chưa làm.
+- **Mất cả máy** (trộm, cháy, nguồn làm hỏng cả hai ổ). Bản sao lưu nằm trên hai ổ cứng nhưng
+  cùng một máy. Đăng nhập OneDrive **cá nhân** trên máy này là `scripts/backup.mjs` tự chép
+  thêm lên đó từ đêm kế tiếp (thư mục `LatCo-sao-luu`); tài khoản OneDrive cơ quan thì không chép.
 - **Báo khi sập.** Cần một dịch vụ bên ngoài (xem dưới).
+
+## Khôi phục từ bản sao lưu
+
+Bản sao lưu có mọi thứ của người dùng (tài khoản, ván, thẻ, lớp học), không có kho bài tập.
+
+1. Tắt tác vụ `LatCo-Server` trong Task Scheduler (End).
+2. Cất `data/chess.db`, `chess.db-wal`, `chess.db-shm` cũ sang chỗ khác, đừng xoá.
+3. Chép bản sao lưu mới nhất thành `data/chess.db`.
+4. `npm run puzzles` để nạp lại kho bài tập.
+5. Chạy lại tác vụ `LatCo-Server`.
 
 ## Báo động khi `/api` chết (UptimeRobot, miễn phí)
 
@@ -88,6 +99,9 @@ Tài khoản đó thấy mục **Thống kê** ngay trên thanh điều hướng
   sau đủ lại. Tính cả chính bạn nếu đang mở latbai.vn.
 - **Theo ngày** (tự cập nhật mỗi phút): lượt vào, bắt đầu/xong ván, tìm trận, ghép
   người/AI, đăng ký, chia sẻ, mở link, bài tập.
+- **Lớp học cờ** (hôm nay / 7 / 30 ngày): mở lớp mẫu, tạo lớp, giao bài, học sinh vào lớp,
+  bài học sinh đã làm. Dòng cuối là số thầy cô đã giao bài từ hai ngày trở lên, mốc quyết
+  định ở `docs/HOI-THAY-CO.md` mục 5. Lớp của tài khoản thử không tính.
 - **Tính năng mới · 7 ngày**: Trợ lý dừng máy / mở hướng dẫn, mở Huấn luyện viên, xem
   trang bài học /hoc/ (trang tĩnh, tự gửi một lượt), bàn cờ nổi, cài app.
 - **Người chơi hay sai gì**: AI đọc tóm tắt lỗi gộp của mọi người (xem Huấn luyện viên).

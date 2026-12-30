@@ -28,6 +28,11 @@ interface DayRow {
   match_ai: number;
   signup: number;
   login: number;
+  class_sample: number;
+  class_new: number;
+  class_task: number;
+  class_join: number;
+  class_answer: number;
   games_bot: number;
   games_human: number;
   games_online: number;
@@ -52,6 +57,7 @@ interface Activity {
 interface Stats {
   days: DayRow[];
   users: { total: number; active1: number; active7: number; active30: number };
+  classes?: { classes: number; students: number; studentsActive7: number; teachersAgain: number };
   generatedAt: string;
   activity?: Activity;
 }
@@ -210,6 +216,28 @@ function liveBlock(): string {
       ${ô(học, 'đang học / ôn tập')}
     </div>
     <p class="muted live-note">Cập nhật mỗi 15 giây · ${new Date(t.at).toLocaleTimeString('vi-VN')} · tính cả bạn</p>`;
+}
+
+/**
+ * Lớp học cờ: nhắn thầy cô xong thì xem ở đây có ai mở lớp mẫu, tạo lớp, giao bài không.
+ * Câu cuối là mốc quyết định ở docs/HOI-THAY-CO.md: tự giao bài lần thứ hai mới là dùng thật.
+ */
+function classBlock(d: DayRow[], c: Stats['classes']): string {
+  if (!c) return '';
+  const VIỆC: [keyof DayRow, string][] = [
+    ['class_sample', 'Mở lớp mẫu'],
+    ['class_new', 'Tạo lớp'],
+    ['class_task', 'Giao bài'],
+    ['class_join', 'Học sinh vào lớp'],
+    ['class_answer', 'Bài học sinh đã làm'],
+  ];
+  return `${rule('Lớp học cờ')}
+    <table class="stats-table stats-class">
+      <thead><tr><th>Lượt</th><th>Hôm nay</th><th>7 ngày</th><th>30 ngày</th></tr></thead>
+      <tbody>${VIỆC.map(([k, tên]) => `<tr><th scope="row">${tên}</th>${[1, 7, 30].map((n) => `<td>${fmt(sum(d.slice(-n), k))}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table>
+    <p>Đang có ${fmt(c.classes)} lớp, ${fmt(c.students)} học sinh, ${fmt(c.studentsActive7)} em làm bài trong 7 ngày qua.
+      Số thầy cô đã giao bài từ hai ngày trở lên: <b>${fmt(c.teachersAgain)}</b>.</p>`;
 }
 
 /** Các tính năng mới: có ai dùng không (7 ngày). */
@@ -490,6 +518,7 @@ export function stats(): string {
       ${tile(sum(last7, 'match_ai'), 'Ván đấu với AI · 7 ngày', `với người: ${sum(last7, 'match_human')}`)}
       ${tile(sum(last7, 'share_create'), 'Ván được chia sẻ · 7 ngày', `${sum(last7, 'share_open')} lượt mở link`)}
     </div>
+    ${classBlock(d, data.classes)}
     ${barChart(d, 'visit', 'Lượt vào trang', 'lượt')}
     ${barChart(d, 'play_end', 'Ván chơi xong (với máy, hai người)', 'ván')}
     ${activityBlock(data.activity)}

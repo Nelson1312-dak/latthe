@@ -175,6 +175,16 @@ for (const theme of ['dark', 'light']) {
     }, route);
     for (const a of ai) fail(where, a);
 
+    // Quân hình thì không bắt người mới đọc K Q R B N trong câu chữ (dùng figurine hoặc moveText)
+    if (route !== 'thiet-ke') {
+      const san = await page.evaluate(() => {
+        if (document.getElementById('piece-sprite')?.dataset.set === 'chu') return [];
+        const t = document.body.innerText;
+        return [...new Set(t.match(/(?<![\p{L}\d/])[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?![\p{L}\d])/gu) ?? [])];
+      });
+      for (const s of san) fail(where, `nước đi viết bằng chữ cái: ${s}`);
+    }
+
     // Vùng bấm nhỏ hơn 44px trên điện thoại
     await page.setViewportSize({ width: 390, height: 844 });
     const small = await page.evaluate(() =>
@@ -192,6 +202,22 @@ for (const theme of ['dark', 'light']) {
     if (overflow > 1) fail(where, `tràn ngang ${overflow}px ở cỡ điện thoại`);
     await page.setViewportSize({ width: 1440, height: 900 });
   }
+  // Mũi tên "nước đúng" (vẽ mờ 85%) phải nổi trên cả ô sáng lẫn ô tối của bàn mặc định
+  const mũiTên = await page.evaluate(() => {
+    const st = getComputedStyle(document.documentElement);
+    const hex = (n) => (st.getPropertyValue(n).trim().match(/[0-9a-f]{2}/gi) ?? []).map((x) => parseInt(x, 16));
+    const lum = (c) => {
+      const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const tên = hex('--arrow-coach');
+    return ['--sq-light', '--sq-dark'].map((n) => {
+      const ô = hex(n);
+      const [a, b] = [lum(tên.map((v, i) => v * 0.85 + ô[i] * 0.15)), lum(ô)];
+      return [n, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)];
+    });
+  });
+  for (const [n, k] of mũiTên) if (!(k >= 1.5)) fail(`bàn mặc định/${theme}`, `mũi tên nước đúng trên ${n} chỉ ${Number(k).toFixed(2)}:1, cần 1.5`);
   await page.close();
 }
 // Màn đã đăng nhập (hồ sơ, huấn luyện viên, ván đã chơi...) chỉ có khi có API với đăng

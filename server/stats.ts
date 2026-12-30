@@ -21,10 +21,14 @@ export const CLIENT_EVENTS = [
   'lesson_page', // mở trang bài học công khai /hoc/... (thường từ Google)
   'guide_page', // trang đọc công khai: luật cờ, khai cuộc, bẫy, tàn cuộc, trang giới thiệu
   'puzzle_page', // trang bài tập công khai /bai-tap-co-vua/...
+  'class_sample', // mở lớp mẫu (link gửi thầy cô, hoặc nút Xem lớp mẫu)
 ] as const;
 
 /** Việc server tự đếm. */
-export const SERVER_EVENTS = ['signup', 'login', 'match_human', 'match_ai', 'share_create', 'daily'] as const;
+export const SERVER_EVENTS = [
+  'signup', 'login', 'match_human', 'match_ai', 'share_create', 'daily',
+  'class_new', 'class_task', 'class_join', 'class_answer', // tạo lớp, giao bài, học sinh vào lớp, một bài học sinh làm
+] as const;
 
 export type StatEvent = (typeof CLIENT_EVENTS)[number] | (typeof SERVER_EVENTS)[number];
 
@@ -60,6 +64,11 @@ export interface DayRow {
   match_ai: number;
   signup: number;
   login: number;
+  class_sample: number;
+  class_new: number;
+  class_task: number;
+  class_join: number;
+  class_answer: number;
   /** Lượt giải bài tập của ngày (lần đầu mỗi người). */
   daily: number;
   /** Ván người đăng nhập lưu lại, theo loại. */
@@ -70,9 +79,20 @@ export interface DayRow {
   puzzles: number;
 }
 
+/** Lớp học đang có, chỉ là con số. Không tính lớp của tài khoản thử. */
+export interface ClassStats {
+  classes: number;
+  students: number;
+  /** Học sinh có làm bài trong 7 ngày qua. */
+  studentsActive7: number;
+  /** Thầy cô đã giao bài ở từ hai ngày khác nhau: dấu hiệu dùng thật (docs/HOI-THAY-CO.md mục 5). */
+  teachersAgain: number;
+}
+
 export interface Stats {
   days: DayRow[];
   users: { total: number; active1: number; active7: number; active30: number };
+  classes: ClassStats;
   generatedAt: string;
 }
 
@@ -92,6 +112,11 @@ const EMPTY = (day: string): DayRow => ({
   lesson_page: 0,
   guide_page: 0,
   puzzle_page: 0,
+  class_sample: 0,
+  class_new: 0,
+  class_task: 0,
+  class_join: 0,
+  class_answer: 0,
   match_human: 0,
   match_ai: 0,
   signup: 0,
@@ -159,7 +184,29 @@ export function statsFor(db: Db, n = 30, now: Date = new Date()): Stats {
   return {
     days,
     users: { total, active1: count(86400_000), active7: count(7 * 86400_000), active30: count(30 * 86400_000) },
+    classes: classStats(db, now),
     generatedAt: now.toISOString(),
+  };
+}
+
+function classStats(db: Db, now: Date): ClassStats {
+  const THẬT = 'JOIN users u ON u.id = c.teacher_id WHERE u.google_sub IS NOT NULL';
+  const một = (sql: string, ...args: string[]) => all<{ n: number }>(db, sql, ...args)[0]?.n ?? 0;
+  const ngàyGiao = new Map<number, Set<string>>();
+  for (const t of all<{ teacher_id: number; created_at: string }>(
+    db,
+    `SELECT c.teacher_id, t.created_at FROM class_tasks t JOIN classes c ON c.id = t.class_id ${THẬT}`,
+  ))
+    ngàyGiao.set(t.teacher_id, (ngàyGiao.get(t.teacher_id) ?? new Set()).add(vnDay(t.created_at)));
+  return {
+    classes: một(`SELECT count(*) AS n FROM classes c ${THẬT}`),
+    students: một(`SELECT count(*) AS n FROM class_students s JOIN classes c ON c.id = s.class_id ${THẬT}`),
+    studentsActive7: một(
+      `SELECT count(DISTINCT r.student_id) AS n FROM class_results r JOIN class_students s ON s.id = r.student_id
+         JOIN classes c ON c.id = s.class_id ${THẬT} AND r.created_at >= ?`,
+      new Date(now.getTime() - 7 * 86400_000).toISOString(),
+    ),
+    teachersAgain: [...ngàyGiao.values()].filter((d) => d.size >= 2).length,
   };
 }
 

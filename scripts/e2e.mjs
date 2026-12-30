@@ -73,6 +73,19 @@ async function khách() {
   });
   const sốNước = () => p.evaluate(() => document.querySelectorAll('.move-list .move:not(.move-empty)').length);
   await p.goto(`${GỐC}/#/`, { waitUntil: 'networkidle' });
+  const mặt = await p.evaluate(() => `${document.getElementById('piece-sprite')?.dataset.set} ${document.documentElement.dataset.board}`);
+  ghi('khách: người mới thấy quân hình, không phải quân chữ', mặt === 'merida green', mặt);
+  // Chạm thử bàn Trắng đen rồi quay về Xanh lá: phải có lại quân hình, không kẹt quân chữ
+  await p.locator('button[title="Cài đặt"]:visible').first().click();
+  const đổiBàn = async (id) => {
+    await p.locator(`[data-set-board="${id}"]`).click();
+    await p.waitForTimeout(500);
+    return p.evaluate(() => `${document.getElementById('piece-sprite')?.dataset.set} ${document.documentElement.dataset.board}`);
+  };
+  const đen = await đổiBàn('mono');
+  const xanh = await đổiBàn('green');
+  ghi('cài đặt: thử bàn Trắng đen rồi quay về thì có lại quân hình', đen === 'chu mono' && xanh === 'merida green', `${đen} → ${xanh}`);
+  await p.keyboard.press('Escape');
   // Cầm Đen: vuốt trên bàn để cuộn trang thì không được tự vào ván, chạm một cái thì vào
   const vàoVán = () => p.locator('.game-bar').count();
   await p.locator('[data-pick="b"]').click();
@@ -133,6 +146,8 @@ async function lớpHọc() {
     await T.p.locator('[data-class-ask="task"]').waitFor({ timeout: 8000 });
 
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+    // Máy đã lưu quân chữ (người lớn trong nhà dùng): bài của lớp mượn quân hình, xong thì trả lại
+    await ctx.addInitScript(() => localStorage.getItem('prefs') ?? localStorage.setItem('prefs', '{"board":"mono","pieces":"chu"}'));
     const h = await ctx.newPage();
     h.on('pageerror', (e) => lỗiJS.push(`học sinh: ${e.message.slice(0, 140)}`));
     let lượtGọi = 0;
@@ -165,12 +180,22 @@ async function lớpHọc() {
     // Tải lại giữa chừng: vẫn ở bài của lớp, đi tiếp bài thứ hai
     await h.reload({ waitUntil: 'networkidle' });
     await h.locator('#board svg').waitFor();
+    // Mạng chậm, một lượt gửi bị rớt, mà em bấm liên tục: không lỗi, không mất bài
+    let lượtGửi = 0;
+    await h.route('**/api/student/tasks/*', async (r) => {
+      if (r.request().method() !== 'POST') return r.continue();
+      if (++lượtGửi === 2) return r.abort();
+      await new Promise((x) => setTimeout(x, 700));
+      await r.continue().catch(() => {});
+    });
     for (let i = 1; i < puzzles.length; i++) {
       await h.getByRole('button', { name: 'Xem lời giải' }).click();
       await h.getByRole('button', { name: i === puzzles.length - 1 ? 'Xem kết quả' : 'Bài tiếp theo' }).click();
       await h.waitForTimeout(250);
     }
     ghi('lớp học: làm hết bài thì báo xong', await h.getByText('đúng 1/5 bài ngay lần đầu').waitFor({ timeout: 5000 }).then(() => true).catch(() => false));
+    const đãGửi = await h.evaluate(async () => (await (await fetch('/api/student')).json()).student.tasks[0].done);
+    ghi('lớp học: bấm nhanh, mạng chậm và rớt một lượt vẫn gửi đủ 5 bài', đãGửi === 5, `${đãGửi}/5`);
     // ngrok miễn phí chỉ cho 20.000 lượt gọi mỗi tháng: một em làm một lượt bài phải gọn
     ghi('lớp học: vào lớp và làm hết 5 bài tốn ít lượt gọi máy chủ', lượtGọi <= 20, `${lượtGọi} lượt`);
     await h.getByRole('link', { name: 'Về lớp' }).click();

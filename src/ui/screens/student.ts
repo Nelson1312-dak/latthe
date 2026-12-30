@@ -2,6 +2,7 @@
 // thấy bài được giao. Không có tài khoản (xem server/classes.ts).
 
 import { inClass, joinClass, leaveClass, setInClass, studentHome, type StudentHome } from '../../app/classes.ts';
+import { forgetUnsent, sendUnsent, unsent } from '../../app/unsent.ts';
 import { routeQuery } from '../../app/route.ts';
 import { themeName } from '../../app/training.ts';
 import { inAppBrowser } from '../../app/in-app.ts';
@@ -27,6 +28,7 @@ export function mountStudent(rerender: () => void): void {
 }
 
 async function load(rerender: () => void): Promise<void> {
+  await sendUnsent().catch(() => {}); // bài làm lúc mất mạng: gửi trước rồi mới hỏi điểm
   try {
     me = await studentHome();
     setInClass(Boolean(me));
@@ -47,6 +49,12 @@ const due = (iso: string) => {
 
 export function student(): string {
   if (phase !== 'ready') return `<div class="screen screen-narrow class-page"><div class="screen-head"><h1>Lớp của em</h1></div>${notice('Đang mở lớp…')}</div>`;
+  const kẹt = unsent().length;
+  const giữ = kẹt ? `<p class="muted">Còn ${kẹt} bài em đã làm chưa gửi được cho thầy cô. Máy đang giữ, có mạng sẽ gửi.</p>` : '';
+  // Đang ở trong lớp mà không gọi được máy chủ: đừng bày ô nhập mã như thể em bị ra khỏi lớp
+  if (!me && error && inClass())
+    return `<div class="screen screen-narrow class-page"><div class="screen-head"><h1>Lớp của em</h1></div>${notice(error, 'danger')}${giữ}
+      <div class="class-actions"><button class="btn btn-primary" data-student-retry><span>Thử lại</span></button></div></div>`;
   if (!me) return joinPage();
 
   const chưa = byDue(me.tasks.filter((t) => t.done < t.count));
@@ -54,6 +62,7 @@ export function student(): string {
   return `<div class="screen screen-narrow class-page">
     <div class="screen-head"><h1>${esc(me.className)}</h1><span class="head-meta">${esc(me.name)}</span></div>
     ${error ? notice(error, 'danger') : ''}
+    ${giữ}
     ${
       chưa.length
         ? `<div class="class-rows">${chưa
@@ -102,6 +111,12 @@ function joinPage(): string {
 }
 
 export function handleStudentClick(el: HTMLElement, rerender: () => void): boolean {
+  if (el.closest('[data-student-retry]')) {
+    phase = 'loading';
+    rerender();
+    void load(rerender);
+    return true;
+  }
   if (el.closest('[data-student-leave]') || el.closest('[data-student-stay]')) {
     asking = Boolean(el.closest('[data-student-leave]'));
     rerender();
@@ -112,6 +127,7 @@ export function handleStudentClick(el: HTMLElement, rerender: () => void): boole
   void leaveClass()
     .then(() => {
       setInClass(false);
+      forgetUnsent();
       me = null;
     })
     .catch((e: Error) => (error = e.message))
@@ -126,6 +142,7 @@ export function handleStudentSubmit(form: HTMLFormElement, rerender: () => void)
   void joinClass(draft.code, draft.name)
     .then(() => {
       draft = { code: '', name: '' };
+      forgetUnsent();
       return load(rerender);
     })
     .catch((e: Error) => {

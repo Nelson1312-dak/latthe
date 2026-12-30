@@ -299,7 +299,7 @@ export function boardSvg(o: BoardOptions): string {
     );
   }
 
-  // Toạ độ trong góc ô biên
+  // Toạ độ trong góc ô biên. Chữ cột ở góc trái dưới như Lichess: góc phải dưới bị lưng Mã che
   if (o.coordinates !== false) {
     for (let i = 0; i < 8; i++) {
       const fileSq = or === 'w' ? squareOf(i, 0) : squareOf(i, 7);
@@ -309,7 +309,7 @@ export function boardSvg(o: BoardOptions): string {
       const fileLight = (i + (or === 'w' ? 0 : 7)) % 2 === 1;
       const rankLight = ((or === 'w' ? 0 : 7) + i) % 2 === 1;
       parts.push(
-        `<text class="coord" x="${fx + SQ - 3}" y="${fy + SQ - 3}" text-anchor="end" font-size="9" font-weight="600" fill="var(--coord-${fileLight ? 'dark' : 'light'})">${FILES[i]}</text>`,
+        `<text class="coord" x="${fx + 1}" y="${fy + SQ - 2.2}" font-size="8" font-weight="600" fill="var(--coord-${fileLight ? 'dark' : 'light'})">${FILES[i]}</text>`,
         `<text class="coord" x="${rx + 3}" y="${ry + 11}" font-size="9" font-weight="600" fill="var(--coord-${rankLight ? 'dark' : 'light'})">${i + 1}</text>`,
       );
     }

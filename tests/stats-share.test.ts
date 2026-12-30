@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createLocalUser, openDb, upsertGoogleUser } from '../server/db.ts';
 import { insertGame, parseNewGame } from '../server/games.ts';
 import { bump, statsFor, vnDay } from '../server/stats.ts';
+import { answerTask, createClass, joinClass, studentFor } from '../server/classes.ts';
 import { createShare, getShare, parseShare } from '../server/shares.ts';
 
 const NOW = new Date('2026-11-18T05:00:00Z'); // 12 giờ trưa giờ Việt Nam
@@ -48,6 +49,32 @@ describe('statsFor', () => {
     expect(d.games_ai).toBe(1);
     expect(d.games_online).toBe(1);
     expect(statsFor(db, 7, NOW).users.total).toBe(1);
+  });
+});
+
+describe('thống kê lớp học', () => {
+  it('thầy cô giao bài hai ngày khác nhau mới tính là dùng lại; bỏ lớp của tài khoản thử', () => {
+    const db = openDb(':memory:');
+    const lớpCủa = (id: number, ...ngày: string[]) => {
+      const c = createClass(db, id, 'Cờ thứ Bảy') as { id: number };
+      const code = (db.prepare('SELECT code FROM classes WHERE id = ?').get(c.id) as { code: string }).code;
+      const s = studentFor(db, (joinClass(db, code, 'Bin') as { token: string }).token)!;
+      const bài = ngày.map((d) =>
+        Number(
+          db
+            .prepare("INSERT INTO class_tasks (class_id, theme, level, puzzle_ids, created_at) VALUES (?, 'fork', 'de', ?, ?)")
+            .run(c.id, 'p1', d).lastInsertRowid,
+        ),
+      );
+      return { s, bài };
+    };
+    // Cùng một ngày theo giờ Việt Nam dù khác ngày UTC: chưa phải dùng lại
+    lớpCủa(upsertGoogleUser(db, 'a', 'Cô Lan').id, '2026-11-16T17:30:00Z', '2026-11-17T10:00:00Z');
+    const nam = lớpCủa(upsertGoogleUser(db, 'b', 'Thầy Nam').id, '2026-11-10T03:00:00Z', '2026-11-17T03:00:00Z');
+    lớpCủa(createLocalUser(db, 'Thử').id, '2026-11-10T03:00:00Z', '2026-11-17T03:00:00Z');
+    expect(answerTask(db, nam.s, nam.bài[0], 'p1', true, new Date('2026-11-17T04:00:00Z'))).toBe(true);
+    expect(statsFor(db, 30, NOW).classes).toEqual({ classes: 2, students: 2, studentsActive7: 1, teachersAgain: 1 });
+    expect(statsFor(db, 30, new Date('2026-12-10T05:00:00Z')).classes.studentsActive7).toBe(0);
   });
 });
 

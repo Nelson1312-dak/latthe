@@ -620,6 +620,7 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string): Pro
     if (method === 'GET') return json(res, 200, { classes: listClasses(db, user.id) });
     const body = await readJson(req, 1024).catch(() => ({}) as Record<string, unknown>);
     const r = createClass(db, user.id, body.name);
+    if (typeof r !== 'string' && !fromThisMachine(req)) bump(db, 'class_new');
     return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 201, r);
   }
 
@@ -639,6 +640,7 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string): Pro
     }
     if (nhóm === 'tasks' && !mã && method === 'POST') {
       const r = createTask(db, c.id, await readJson(req, 1024).catch(() => ({}) as Record<string, unknown>));
+      if (typeof r !== 'string' && !fromThisMachine(req)) bump(db, 'class_task');
       return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 201, r);
     }
     if (nhóm === 'tasks' && mã && !vàoLại && method === 'DELETE') {
@@ -663,6 +665,7 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string): Pro
     const body = await readJson(req, 1024).catch(() => ({}) as Record<string, unknown>);
     const r = joinClass(db, body.code, body.name);
     if (typeof r === 'string') return json(res, 400, { error: r });
+    if (!fromThisMachine(req)) bump(db, 'class_join');
     return json(res, 201, { ok: true }, { 'set-cookie': studentCookie(r.token, isSecure(req)) });
   }
 
@@ -681,7 +684,9 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string): Pro
     }
     if (bài && method === 'POST') {
       const body = await readJson(req, 1024).catch(() => ({}) as Record<string, unknown>);
-      return json(res, 200, { saved: answerTask(db, s, Number(bài[1]), String(body.puzzle ?? ''), body.correct === true) });
+      const saved = answerTask(db, s, Number(bài[1]), String(body.puzzle ?? ''), body.correct === true);
+      if (saved && !fromThisMachine(req)) bump(db, 'class_answer');
+      return json(res, 200, { saved });
     }
     return json(res, 404, { error: 'Không có' });
   }

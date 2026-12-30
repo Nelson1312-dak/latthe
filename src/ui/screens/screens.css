@@ -863,6 +863,11 @@ button.log-row {
 .task-answer {
   color: var(--text-1);
 }
+.task-unsent {
+  margin-top: var(--s-1);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
 :root[data-theme='light'] .task-done.is-right {
   color: var(--cls-best);
 }
@@ -2198,6 +2203,13 @@ button.top-link {
   color: var(--text-2);
   font-weight: 600;
 }
+.stats-class {
+  max-width: 560px;
+  font-size: var(--fs-md);
+}
+.stats-class th:first-child {
+  padding-left: 0;
+}
 @media (max-width: 767px) {
   .funnel-row {
     grid-template-columns: minmax(0, 8em) 1fr 3em;
@@ -3381,6 +3393,7 @@ a.btn:hover {
 .class-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--s-2);
 }
 .class-given {

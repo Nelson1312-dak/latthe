@@ -17,6 +17,18 @@ export function sanVi(san: string): string {
   return `${quân} ${ô}${phong}`;
 }
 
+const TRONG_CÂU =
+  /(?<![\p{L}\d])(?:(Vua|Hậu|Xe|Tượng|Mã) )?([KQRBN][a-h]?[1-8]?x?[a-h][1-8][+#]?|(?:[a-h]x)?[a-h][18]=[QRBN][+#]?|O-O(?:-O)?[+#]?)(?![\p{L}\d])/gu;
+
+/** Đổi mọi nước đi trong một câu thành chữ: "bỏ lỡ nước Nxh8" → "bỏ lỡ nước Mã ăn h8". */
+export function movesVi(text: string): string {
+  return text.replace(TRONG_CÂU, (_, trước: string | undefined, san: string) => {
+    const nước = san.includes('x') ? sanVi(san).replace(' ', ' ăn ') : sanVi(san);
+    // Câu đã viết sẵn "Mã Nf3" thì đừng thành "Mã Mã f3"
+    return !trước || nước.startsWith(`${trước} `) ? nước : `${trước} ${nước}`;
+  });
+}
+
 /** Thế cờ nhìn từ phía `side`, nói bằng lời (điểm engine theo Trắng). */
 export function thếCờ(score: Score, side: Side): string {
   const w = winPercent(score);

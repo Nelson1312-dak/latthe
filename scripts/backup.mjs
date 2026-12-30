@@ -14,7 +14,8 @@
 // tay thì bản sao có thể thiếu phần chưa dồn từ -wal sang, mở ra là hỏng.
 
 import { DatabaseSync } from 'node:sqlite';
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const NGUỒN = process.env.CHESS_DB ?? 'data/chess.db';
@@ -23,6 +24,22 @@ const THƯ_MỤC = process.env.CHESS_BACKUP_DIR ?? 'data/backup';
 const GIỮ = Number(process.env.CHESS_BACKUP_KEEP ?? 14);
 /** Tải lại được bằng `npm run puzzles`, không cần lưu. */
 const BỎ_QUA = new Set(['puzzles', 'puzzle_themes']);
+
+/**
+ * Chép thêm ra ngoài ổ đang chứa database, để hỏng một ổ không mất cả hai:
+ * - thư mục người dùng (ổ C, còn dự án ở ổ D là ổ cứng khác);
+ * - OneDrive CÁ NHÂN, nếu máy đã đăng nhập. OneDriveConsumer chỉ có khi đó; cố tình không đọc
+ *   biến OneDrive chung, vì nó có thể là tài khoản cơ quan.
+ * Chạy thử với database hay thư mục khác thì không chép, trừ khi đặt CHESS_BACKUP_COPY_DIRS
+ * (nhiều thư mục cách nhau bằng dấu chấm phẩy).
+ */
+const TÊN_CHÉP = 'LatCo-sao-luu';
+const NƠI_CHÉP =
+  process.env.CHESS_BACKUP_COPY_DIRS !== undefined
+    ? process.env.CHESS_BACKUP_COPY_DIRS.split(';').filter(Boolean)
+    : process.env.CHESS_DB || process.env.CHESS_BACKUP_DIR
+      ? []
+      : [homedir(), process.env.OneDriveConsumer].filter(Boolean).map((d) => join(d, TÊN_CHÉP));
 
 const cỡ = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.round(n / 1e3)} KB`);
 const nháy = (s) => s.replace(/'/g, "''");
@@ -86,12 +103,32 @@ try {
 console.log(`Đã lưu ${đích} — ${cỡ(statSync(đích).size)}, ${sốVán} ván, ${sốNgười} người, ${bảng.length} bảng.`);
 console.log('(Kho bài tập không nằm trong bản lưu; lấy lại bằng `npm run puzzles`.)');
 
-const cũ = readdirSync(THƯ_MỤC)
-  .filter((f) => f.startsWith('chess-') && f.endsWith('.db'))
-  .sort()
-  .reverse()
-  .slice(GIỮ);
-for (const f of cũ) {
-  rmSync(join(THƯ_MỤC, f));
-  console.log(`  bỏ bản cũ ${f}`);
+/** Giữ GIỮ bản mới nhất trong một thư mục; chỉ đụng tới file do script này đặt tên. */
+function dọn(thưMục) {
+  const cũ = readdirSync(thưMục)
+    .filter((f) => /^chess-\d{8}-\d{6}\.db$/.test(f))
+    .sort()
+    .reverse()
+    .slice(GIỮ);
+  for (const f of cũ) {
+    rmSync(join(thưMục, f));
+    console.log(`  bỏ bản cũ ${join(thưMục, f)}`);
+  }
+}
+dọn(THƯ_MỤC);
+
+for (const nơi of NƠI_CHÉP) {
+  try {
+    mkdirSync(nơi, { recursive: true });
+    const tới = join(nơi, `chess-${dấu}.db`);
+    // Chép ra tên tạm rồi mới đổi tên: mất điện giữa chừng thì không để lại bản hỏng trông như thật
+    copyFileSync(đích, `${tới}.tmp`);
+    if (!readFileSync(`${tới}.tmp`).equals(readFileSync(đích))) throw new Error('bản chép khác bản gốc');
+    renameSync(`${tới}.tmp`, tới);
+    console.log(`Đã chép thêm sang ${tới}`);
+    dọn(nơi);
+  } catch (err) {
+    console.error(`KHÔNG chép được sang ${nơi}: ${err.message}`);
+    process.exitCode = 1; // Task Scheduler ghi lần chạy này là lỗi
+  }
 }

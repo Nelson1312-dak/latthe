@@ -52,6 +52,7 @@ import {
   playerStrip,
   sheet,
   toolbar,
+  moveText,
 } from '../components/index.ts';
 
 type Mode = 'bot' | 'human';
@@ -352,7 +353,7 @@ function actionRow(): string {
 /** Các câu gợi ý đã mở, từ mơ hồ tới cụ thể. */
 function hintList(): string {
   const shown = hints ? hints.slice(0, hintLevel) : [];
-  return shown.length ? `<ol class="hint-list">${shown.map((h) => `<li>${h}</li>`).join('')}</ol>` : '';
+  return shown.length ? `<ol class="hint-list">${shown.map((h) => `<li>${moveText(h)}</li>`).join('')}</ol>` : '';
 }
 
 /** Thẻ kết quả: thắng/thua to, lý do nhỏ, rồi các việc làm tiếp. */
@@ -601,7 +602,7 @@ export function playBar(): string {
     `${icon(name, 22)}<span>${label}</span></button>`;
   const gợiÝ = bot && hints && hintLevel > 0 && game.atLive ? hints[hintLevel - 1] : '';
   return `<nav class="nav game-bar" aria-label="Điều khiển ván">
-    ${gợiÝ ? `<p class="gb-hint" role="status">${gợiÝ}</p>` : ''}
+    ${gợiÝ ? `<p class="gb-hint" role="status">${moveText(gợiÝ)}</p>` : ''}
     <div class="gb-acts">
       ${
         bot

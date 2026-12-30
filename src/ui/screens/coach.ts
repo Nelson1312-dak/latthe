@@ -9,7 +9,7 @@ import { auth } from '../../app/session.ts';
 import { ping } from '../../app/ping.ts';
 import { invalidateCoach, loadAdvice, loadCoach, type AdviceData, type CoachData } from '../../app/coach.ts';
 import { MOTIF_NAME } from '../../../shared/coach.ts';
-import { esc, notice, rule } from '../components/index.ts';
+import { esc, figurine, moveText, notice, rule } from '../components/index.ts';
 import { icon } from '../icons.ts';
 
 let data: CoachData | null = null;
@@ -98,7 +98,7 @@ export function coachScreen(): string {
 
     <section class="coach-say">
       <p class="coach-text${a ? '' : ' is-typing'}">${
-        a ? esc(a.nhanXet) : adviceLoading ? 'Huấn luyện viên đang đọc các ván của bạn' : 'Chưa viết được nhận xét lúc này.'
+        a ? esc(moveText(a.nhanXet)) : adviceLoading ? 'Huấn luyện viên đang đọc các ván của bạn' : 'Chưa viết được nhận xét lúc này.'
       }</p>
       <p class="coach-src">${
         a
@@ -129,7 +129,7 @@ export function coachScreen(): string {
                 `<span>lần ${MOTIF_NAME[m.kind]}</span><small>trong ${m.games} ván</small></div>` +
                 (ví
                   ? `<a class="coach-example" href="#/xem-lai?game=${ví.gameId}&ply=${ví.ply}">` +
-                    `<span>Xem lần gần nhất: nước ${Math.ceil(ví.ply / 2)}${ví.ply % 2 ? '.' : '...'} ${esc(ví.san)}</span></a>`
+                    `<span>Xem lần gần nhất: nước ${Math.ceil(ví.ply / 2)}${ví.ply % 2 ? '.' : '...'} ${figurine(ví.san, ví.ply % 2 ? 'w' : 'b')}</span></a>`
                   : '') +
                 `</div>`
               );
@@ -143,7 +143,7 @@ export function coachScreen(): string {
       .map((l, i) => {
 
         return (
-          `<a class="quick" href="#/hoc?bai=${l.id}" title="${esc(a?.loTrinh[i] ?? l.keyPoint)}"><span class="quick-icon">${icon('learn', 20)}</span>` +
+          `<a class="quick" href="#/hoc?bai=${l.id}" title="${esc(moveText(a?.loTrinh[i] ?? l.keyPoint))}"><span class="quick-icon">${icon('learn', 20)}</span>` +
           `<span class="quick-text"><b>${i + 1}. ${esc(l.title)}</b></span>${icon('next', 16)}</a>`
         );
       })

@@ -30,10 +30,10 @@ export type BoardTheme =
  * hoạ sĩ vẽ, giấy phép mở — ghi công ở chân trang và trong LICENSES.txt.
  */
 export const PIECE_SETS = [
-  // Mặc định, đứng đầu ô chọn. Tự vẽ (scripts/build-letter-pieces.mjs): vòng tròn có chữ,
-  // đi cùng bàn Trắng đen
-  { id: 'chu', name: 'Chữ cái', author: 'Lật Cờ', license: 'GPL-3' },
+  // Mặc định, đứng đầu ô chọn
   { id: 'merida', name: 'Merida', author: 'Armando Hernandez Marroquin', license: 'GPLv2+' },
+  // Tự vẽ (scripts/build-letter-pieces.mjs): vòng tròn có chữ, đi cùng bàn Trắng đen
+  { id: 'chu', name: 'Chữ cái', author: 'Lật Cờ', license: 'GPL-3' },
   { id: 'celtic', name: 'Celtic', author: 'Maurizio Monge', license: 'MIT' },
   { id: 'papercut', name: 'Papercut', author: 'Nikolay Anzarov', license: 'CC BY 4.0' },
   { id: 'fantasy', name: 'Fantasy', author: 'Maurizio Monge', license: 'MIT' },
@@ -72,7 +72,9 @@ export const BOARD_THEMES: {
   /** Bàn một màu, mỗi ô một dấu chấm giữa (bàn cờ chữ, như sách và bàn tập). */
   dots?: string;
 }[] = [
-  // Mặc định, đứng đầu ô chọn. Trắng đen: nền than một màu, không kẻ ô sáng tối; ô trống
+  // Mặc định, đứng đầu ô chọn
+  { id: 'green', name: 'Xanh lá', light: '#ebecd0', dark: '#739552' },
+  // Trắng đen: nền than một màu, không kẻ ô sáng tối; ô trống
   // có dấu chấm. Đi với bộ quân Chữ cái.
   { id: 'mono', name: 'Trắng đen', light: '#2a2926', dark: '#2a2926', dots: '#4a4843' },
   { id: 'tex-wood', name: 'Gỗ thật', light: '#e3c796', dark: '#7b4f2f', tex: ['maple', 'walnut'] },
@@ -80,7 +82,6 @@ export const BOARD_THEMES: {
   { id: 'tex-marble', name: 'Cẩm thạch', light: '#e9e7e1', dark: '#4f7564', tex: ['marble-white', 'marble-green'] },
   { id: 'tex-slate', name: 'Đá xám', light: '#e9e7e1', dark: '#6e6f73', tex: ['marble-white', 'marble-grey'] },
   { id: 'tex-book', name: 'Sách cờ', light: '#f1ead9', dark: '#b7ae9c', tex: ['paper', 'paper-hatch'] },
-  { id: 'green', name: 'Xanh lá', light: '#ebecd0', dark: '#739552' },
   { id: 'wood', name: 'Gỗ sáng', light: '#ead8b6', dark: '#b08a62' },
   { id: 'walnut', name: 'Óc chó', light: '#e6cfa8', dark: '#8e6141' },
   { id: 'blue', name: 'Xanh dương', light: '#dee3e6', dark: '#8ca2ad' },
@@ -92,9 +93,10 @@ export const BOARD_THEMES: {
   { id: 'coral', name: 'San hô', light: '#f0dfd2', dark: '#b97a63' },
 ];
 
-// Mặc định: bàn Trắng đen với quân Chữ cái (bàn tập cho người học: nhìn chữ là nhớ ký
-// hiệu trong sổ nước đi), có toạ độ, có chấm, hỏi khi phong cấp.
-const DEFAULT: Prefs = { board: 'mono', pieces: 'chu', coords: true, legal: true, autoQueen: false, assist: true };
+// Mặc định từ 30/12/2026: quân hình trên bàn Xanh lá, vì trẻ em và người mới chưa đọc được
+// K Q R B N. Trước đó (17–29/12) là bàn Trắng đen với quân Chữ cái; ai đã lưu cài đặt thì giữ
+// nguyên. Có toạ độ, có chấm, hỏi khi phong cấp.
+const DEFAULT: Prefs = { board: 'green', pieces: 'merida', coords: true, legal: true, autoQueen: false, assist: true };
 
 /**
  * Bàn Trắng đen chỉ đi với bộ Chữ cái: quân hình màu Đen chìm vào nền tối. Ai đã tự
@@ -112,7 +114,7 @@ function load(): Prefs {
     const raw = JSON.parse(localStorage.getItem('prefs') ?? '{}') as Partial<Prefs>;
     const chosen = BOARD_THEMES.some((t) => t.id === raw.board);
     return fitPair({
-      board: chosen ? raw.board! : DEFAULT.board,
+      board: chosen ? raw.board! : raw.pieces === 'chu' ? 'mono' : DEFAULT.board,
       pieces: PIECE_SETS.some((s) => s.id === raw.pieces) ? raw.pieces! : DEFAULT.pieces,
       coords: typeof raw.coords === 'boolean' ? raw.coords : DEFAULT.coords,
       legal: typeof raw.legal === 'boolean' ? raw.legal : DEFAULT.legal,
@@ -138,7 +140,7 @@ export function prefs(): Readonly<Prefs> {
 /* ---------------- Quân hình cho bài của lớp ---------------- */
 
 // Trẻ 6–14 tuổi học trên quân thật, chưa quen K Q R B N. Khi làm bài của lớp mà máy đang để
-// bộ Chữ cái (mặc định của app) thì bàn cờ MƯỢN quân hình. Chỉ đổi cách hiện: cài đặt của
+// bộ Chữ cái (máy của người lớn, chẳng hạn) thì bàn cờ MƯỢN quân hình. Chỉ đổi cách hiện: cài đặt của
 // người dùng không bị ghi đè, rời bài là bàn cờ trở lại như cũ.
 const CLASS_LOOK = { board: 'green', pieces: 'merida' } as const;
 /** Người dùng tự chọn lại quân chữ ngay trong bài của lớp: tôn trọng, nhớ trên máy này. */
@@ -178,6 +180,39 @@ export function pickLook(key: 'board' | 'pieces', value: BoardTheme | PieceSet):
     }
   } else current = shownPrefs();
   setPref(key, value as never);
+  // Bàn Trắng đen và bộ Chữ cái đi thành cặp (xem fitPair): đổi một bên thì bên kia theo
+  if (key === 'pieces') {
+    keepPieces(null);
+    if (value !== 'chu' && current.board === 'mono') setPref('board', 'green');
+  } else if (value === 'mono') {
+    if (current.pieces !== 'chu') {
+      keepPieces(current.pieces);
+      setPref('pieces', 'chu');
+    }
+  } else if (current.pieces === 'chu' && keptPieces()) {
+    // Chạm thử Trắng đen rồi quay về bàn khác: trả lại bộ quân cũ, không để kẹt quân chữ
+    setPref('pieces', keptPieces()!);
+    keepPieces(null);
+  }
+}
+
+/** Bộ quân đang dùng trước khi bàn Trắng đen tự đổi sang Chữ cái. */
+const KEPT = 'quan-truoc';
+function keepPieces(p: PieceSet | null): void {
+  try {
+    if (p) localStorage.setItem(KEPT, p);
+    else localStorage.removeItem(KEPT);
+  } catch {
+    /* chế độ riêng tư: không nhớ được */
+  }
+}
+function keptPieces(): PieceSet | null {
+  try {
+    const p = localStorage.getItem(KEPT);
+    return PIECE_SETS.find((s) => s.id === p)?.id ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void {

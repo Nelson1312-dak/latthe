@@ -38,6 +38,9 @@ Sau đó mới mở lớp mẫu cho xem, im lặng để họ tự bấm. Ghi l�
 
 ## 4. Ghi kết quả
 
+Ai đã mở lớp mẫu, tạo lớp, giao bài: xem số ở màn **Thống kê**, mục **Lớp học cờ** (chỉ có số lượt,
+không biết là ai).
+
 | Thầy cô | Đang giao bài bằng gì | Bực nhất chỗ nào | Có thử với lớp thật không | Tuần sau còn giao tiếp không |
 |---|---|---|---|---|
 | | | | | |

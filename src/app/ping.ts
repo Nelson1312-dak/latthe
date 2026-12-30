@@ -13,7 +13,8 @@ export type PingEvent =
   | 'assist_guide'
   | 'coach_open'
   | 'mini_open'
-  | 'pwa_install';
+  | 'pwa_install'
+  | 'class_sample';
 
 export function ping(e: PingEvent): void {
   try {
@@ -28,16 +29,19 @@ export function ping(e: PingEvent): void {
   }
 }
 
-/** Một lượt vào trang: mỗi phiên trình duyệt (tab) tính một lần. */
-export function pingVisit(): void {
+/** Mỗi phiên trình duyệt (tab) chỉ tính một lần. */
+export function pingOnce(e: PingEvent, key: string = e): void {
   try {
-    if (sessionStorage.getItem('visited')) return;
-    sessionStorage.setItem('visited', '1');
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
   } catch {
     /* chế độ riêng tư: vẫn đếm */
   }
-  ping('visit');
+  ping(e);
 }
+
+/** Một lượt vào trang. */
+export const pingVisit = (): void => pingOnce('visit', 'visited');
 
 /**
  * "Đang mở trang": để chủ trang thấy lúc này có bao nhiêu người trên trang và

@@ -10,6 +10,7 @@ import { CLASS_LABEL, CLASS_SYMBOL } from '../../board/Board.ts';
 import { formatScore, type MoveClass, type Score } from '../../../shared/winrate.ts';
 import type { PieceCode } from '../../../shared/fen.ts';
 import { shownPrefs } from '../../app/prefs.ts';
+import { movesVi } from '../../analysis/words.ts';
 
 /** Thoát ký tự HTML cho chuỗi đến từ người dùng (tên người chơi, tên đối thủ…). */
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -51,6 +52,9 @@ export function figurine(san: string, side: 'w' | 'b'): string {
     `${pieceGlyph(code)}${esc(san.slice(1))}</span>`
   );
 }
+
+/** Nước đi nằm giữa câu văn: quân hình thì viết "Mã f3", bộ Chữ cái thì giữ "Nf3". Chưa thoát HTML. */
+export const moveText = (text: string): string => (shownPrefs().pieces === 'chu' ? text : movesVi(text));
 
 /* ---------------- Button ---------------- */
 export interface ButtonOptions {
@@ -269,9 +273,9 @@ export function coachPanel(o: CoachOptions): string {
   return (
     `<section class="note" aria-live="polite">` +
     head +
-    `<p class="note-text${o.source === 'typing' ? ' is-typing' : ''}">${esc(o.text)}</p>` +
+    `<p class="note-text${o.source === 'typing' ? ' is-typing' : ''}">${esc(moveText(o.text))}</p>` +
     (o.better
-      ? `<p class="note-better">Tốt hơn ${figurine(o.better.san, o.better.side)} — ${esc(o.better.why)}</p>`
+      ? `<p class="note-better">Tốt hơn ${figurine(o.better.san, o.better.side)} — ${esc(moveText(o.better.why))}</p>`
       : '') +
     (o.actions ? `<div class="note-actions">${o.actions}</div>` : '') +
     `<p class="note-source">${srcText}</p>` +

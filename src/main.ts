@@ -699,9 +699,6 @@ document.addEventListener('click', (e) => {
   if (bộ) {
     if (PIECE_SETS.some((s) => s.id === bộ.dataset.setPieces)) {
       pickLook('pieces', bộ.dataset.setPieces as PieceSet);
-      // Bàn Trắng đen chỉ hợp với bộ Chữ cái (quân hình màu đen chìm vào nền than):
-      // đổi sang bộ khác thì bàn về Xanh lá mặc định
-      if (prefs().board === 'mono' && prefs().pieces !== 'chu') setPref('board', 'green');
     }
     pushPrefs();
     render();
@@ -714,9 +711,6 @@ document.addEventListener('click', (e) => {
       // Trang mẫu thiết kế có bàn cờ mẫu riêng; ở mọi màn khác đây là tuỳ chọn của người chơi
       if (BOARD_THEMES.some((t) => t.id === themed.dataset.setBoard)) {
         pickLook('board', themed.dataset.setBoard as BoardTheme);
-        // Bàn Trắng đen chỉ ra đúng kiểu bàn cờ chữ khi đi cùng bộ quân Chữ cái: chọn bàn là
-        // đổi luôn bộ quân (vẫn đổi lại được ngay phía trên, ở mục Bộ quân)
-        if (themed.dataset.setBoard === 'mono') setPref('pieces', 'chu');
       }
       else document.documentElement.dataset.board = themed.dataset.setBoard;
     }

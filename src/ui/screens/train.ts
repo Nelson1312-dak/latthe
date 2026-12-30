@@ -22,7 +22,8 @@ import {
 } from '../../app/training.ts';
 import { button, figurine, notice, pieceGlyph, sheet, toolbar } from '../components/index.ts';
 import type { PieceCode } from '../../../shared/fen.ts';
-import { answerTask, studentHome, studentTask } from '../../app/classes.ts';
+import { studentHome, studentTask } from '../../app/classes.ts';
+import { sendAnswer, sendUnsent, unsent } from '../../app/unsent.ts';
 import { byDue, CLASS_THEMES } from '../../../shared/classes.ts';
 import { markLessonDone } from '../../app/training.ts';
 import { LESSONS, type Lesson } from '../../training/lessons.ts';
@@ -224,10 +225,16 @@ async function loadClassPuzzle(run: ClassRun, rerender: () => void): Promise<voi
       if (!puzzle) throw new Error('Không mở được bài này. Kiểm tra mạng rồi thử lại.');
       run.puzzles = [puzzle];
     } else if (!run.puzzles) {
+      await sendUnsent().catch(() => {});
       const t = await studentTask(run.id);
-      Object.assign(run, { theme: t.theme, count: t.count, done: t.done, puzzles: t.puzzles });
+      // Bài đã làm mà vẫn chưa gửi được thì không bắt làm lại
+      const kẹt = new Set(unsent(run.id).map((a) => a.puzzle));
+      const puzzles = t.puzzles.filter((p) => !kẹt.has(p.id));
+      Object.assign(run, { theme: t.theme, count: t.count, done: t.count - puzzles.length, puzzles });
     }
     if (!run.puzzles?.length) {
+      // Bấm nhanh hơn mạng: đợi gửi xong rồi mới hỏi điểm, không thì thiếu bài cuối
+      await sendUnsent();
       const tasks = (await studentHome())?.tasks ?? [];
       const next = byDue(tasks.filter((t) => t.done < t.count && t.id !== run.id))[0];
       run.end = { correct: tasks.find((t) => t.id === run.id)?.correct ?? 0, next };
@@ -296,14 +303,16 @@ function onMove(from: Square, to: Square, rerender: () => void): boolean {
     return true;
   }
   // Đối phương đi nước tiếp theo trong lời giải, rồi tới lượt người học
+  const t = task;
   setTimeout(() => {
-    task!.game.move(
+    if (task !== t || phase !== 'solving') return; // đã sang bài khác hoặc xem lời giải
+    t.game.move(
       nextOpponent.slice(0, 2) as Square,
       nextOpponent.slice(2, 4) as Square,
       nextOpponent[4],
     );
-    task!.step++;
-    if (!task!.solution[task!.step]) {
+    t.step++;
+    if (!t.solution[t.step]) {
       phase = 'solved';
       void finish(true, rerender);
     }
@@ -314,7 +323,9 @@ function onMove(from: Square, to: Square, rerender: () => void): boolean {
 }
 
 async function finish(correct: boolean, rerender: () => void): Promise<void> {
-  if (!task) return;
+  // Giữ bài đang chấm: người dùng có thể đã bấm sang bài khác trong lúc chờ máy chủ
+  const t = task;
+  if (!t) return;
   // Dùng gợi ý thì không tính là giải đúng
   const tínhĐúng = correct && !hintShown;
   if (correct) doneToday++;
@@ -325,31 +336,29 @@ async function finish(correct: boolean, rerender: () => void): Promise<void> {
     if (lessonDone >= lesson.count) void markLessonDone(lesson.id);
   }
 
-  if (classRun && task.puzzle) {
+  if (classRun && t.puzzle) {
     // Bài của lớp: chỉ ghi cho lớp, không đụng Elo bài tập của tài khoản đang đăng nhập
     const run = classRun;
-    let lưu = '';
     if (!run.review) {
       run.done++;
-      try {
-        await answerTask(run.id, task.puzzle.id, tínhĐúng);
-      } catch {
-        lưu = ' Chưa gửi được kết quả cho thầy cô, kiểm tra mạng rồi mở lại bài này.';
-      }
+      await sendAnswer({ task: run.id, puzzle: t.puzzle.id, correct: tínhĐúng });
+      if (task !== t) return;
     }
     lastResult = {
       correct,
-      text: (correct ? (hintShown ? (run.review ? 'Đúng rồi.' : 'Đúng, nhưng có xem gợi ý nên chưa tính.') : 'Đúng ngay lần đầu.') : 'Chưa đúng.') + lưu,
+      text: correct ? (hintShown ? (run.review ? 'Đúng rồi.' : 'Đúng, nhưng có xem gợi ý nên chưa tính.') : 'Đúng ngay lần đầu.') : 'Chưa đúng.',
     };
-  } else if (task.kind === 'card' && task.card) {
-    await answerCard(task.card.id, tínhĐúng);
+  } else if (t.kind === 'card' && t.card) {
+    await answerCard(t.card.id, tínhĐúng);
+    if (task !== t) return;
     lastResult = {
       correct,
       text: correct ? 'Đúng rồi. Thẻ này sẽ quay lại sau một thời gian dài hơn.' : 'Chưa đúng.',
     };
-  } else if (task.puzzle && auth.user) {
-    const r = await answerPuzzle(task.puzzle.id, task.puzzle.rating, tínhĐúng);
+  } else if (t.puzzle && auth.user) {
+    const r = await answerPuzzle(t.puzzle.id, t.puzzle.rating, tínhĐúng);
     eloBàiTập = r.rating;
+    if (task !== t) return;
     lastResult = {
       correct,
       text: correct ? `Đúng rồi. Độ khó của bạn: ${r.rating}.` : 'Chưa đúng.',
@@ -358,9 +367,10 @@ async function finish(correct: boolean, rerender: () => void): Promise<void> {
     lastResult = { correct, text: correct ? 'Đúng rồi.' : 'Chưa đúng.' };
   }
   // Bài tập của ngày: ghi kết quả (lần đầu), báo chuỗi ngày
-  if (task.puzzle && task.puzzle.id === dailyId) {
+  if (t.puzzle && t.puzzle.id === dailyId) {
     dailyId = null;
-    const me = await answerDaily(task.puzzle.id, tínhĐúng, Boolean(auth.user));
+    const me = await answerDaily(t.puzzle.id, tínhĐúng, Boolean(auth.user));
+    if (task !== t) return;
     const chuỗi = me && auth.user ? (me.streak > 0 ? ` Chuỗi: ${me.streak} ngày liên tiếp.` : '') : ' Đăng nhập để giữ chuỗi ngày.';
     lastResult = {
       correct,
@@ -414,12 +424,14 @@ export function train(): string {
 
   if (classRun && phase === 'empty') {
     const { error, end, back, count } = classRun;
+    const kẹt = unsent(classRun.id).length;
     return `<div class="screen screen-narrow class-page">
       <div class="screen-head"><h1>${error ? 'Bài của lớp' : 'Xong bài'}</h1></div>
-      ${error ? notice(error, 'danger') : `<p class="prose">${themeName(classRun.theme)}: đúng ${end?.correct ?? 0}/${count} bài ngay lần đầu.</p>`}
+      ${error ? notice(kẹt ? `Chưa gửi được ${kẹt} bài cho thầy cô. Máy đang giữ kết quả. Kiểm tra mạng rồi bấm Gửi lại.` : error, 'danger') : `<p class="prose">${themeName(classRun.theme)}: đúng ${end?.correct ?? 0}/${count} bài ngay lần đầu.</p>`}
       <div class="class-actions">
+        ${error && kẹt ? button({ label: 'Gửi lại', kind: 'primary' }) : ''}
         ${end?.next ? `<a class="btn btn-primary" href="#/on-tap?lop=${end.next.id}"><span>Làm tiếp: ${themeName(end.next.theme)}</span></a>` : ''}
-        <a class="btn ${end?.next ? 'btn-secondary' : 'btn-primary'}" href="${back}"><span>Về lớp</span></a>
+        <a class="btn ${end?.next || (error && kẹt) ? 'btn-secondary' : 'btn-primary'}" href="${back}"><span>Về lớp</span></a>
       </div>
     </div>`;
   }
@@ -449,7 +461,7 @@ export function train(): string {
     </div>`;
   }
 
-  if (phase === 'loading') return `<div class="screen screen-narrow">${head}${notice('Đang lấy bài…', 'info', 'clock')}</div>`;
+  if (phase === 'loading') return `<div class="screen screen-narrow">${head}${notice(classRun?.puzzles && !classRun.puzzles.length ? 'Đang gửi bài cho thầy cô…' : 'Đang lấy bài…', 'info', 'clock')}</div>`;
 
   if (phase === 'empty') {
     return `<div class="screen screen-narrow">${head}
@@ -495,7 +507,11 @@ export function train(): string {
                  ${lastResult?.text ?? ''}${
                    lastResult && !lastResult.correct ? ` <span class="task-answer">Nước đúng: ${figurine(sanOfSolution(), t.side)}</span>` : ''
                  }
-               </p>`
+               </p>${
+                 classRun && unsent(classRun.id).length
+                   ? `<p class="task-unsent">Còn ${unsent(classRun.id).length} bài chưa gửi được cho thầy cô. Máy đang giữ, có mạng sẽ gửi.</p>`
+                   : ''
+               }`
             : `<p class="pz-task">${
                 hintShown ? `Hãy nhìn con ${pieceOfSolution()}.` : t.kind === 'card' ? 'Thế cờ bạn từng đi sai. Tìm nước tốt hơn.' : 'Tìm nước mạnh nhất.'
               }</p>`,
@@ -536,9 +552,7 @@ export function train(): string {
 function solutionArrow(): Arrow[] {
   const uci = task?.solution[task.step];
   if (!uci) return [];
-  // Bài của lớp trên bàn Xanh lá: mũi tên xanh lá chìm vào ô tối (tương phản 1,1), dùng màu lam
-  const lam = classRun && shownPrefs().board === 'green';
-  return [{ from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square, ...(lam ? { brush: 'b' as const } : {}) }];
+  return [{ from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square }];
 }
 
 /** Ký hiệu nước đúng, tính từ thế cờ hiện tại của bài. */
@@ -618,6 +632,10 @@ export function handleTrainClick(target: HTMLElement, rerender: () => void): boo
     },
     'Bài tiếp theo': () => void loadNext(rerender),
     'Xem kết quả': () => void loadNext(rerender),
+    'Gửi lại': () => {
+      if (classRun) classRun.error = undefined;
+      void loadNext(rerender);
+    },
     'Bài khác': () => void loadNext(rerender),
     'Gợi ý': () => {
       hintShown = true;

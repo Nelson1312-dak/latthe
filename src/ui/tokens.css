@@ -190,6 +190,8 @@
 [data-board='green'] {
   --sq-light: #ebecd0;
   --sq-dark: #739552;
+  /* Mũi tên nước đúng: xanh lá mặc định chìm vào ô tối (1,1:1) */
+  --arrow-coach: #1c5f9e;
 }
 [data-board='blue'] {
   --sq-light: #dee3e6;

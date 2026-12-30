@@ -1,6 +1,7 @@
 // Lớp học cờ, phía thầy cô: #/lop (các lớp), #/lop?id=3 (một lớp), #/lop?id=3&hs=7 (một em),
 // #/lop?id=mau (lớp mẫu, xem không cần đăng nhập).
 
+import { pingOnce } from '../../app/ping.ts';
 import { copyText } from '../../app/copy.ts';
 import { auth } from '../../app/session.ts';
 import {
@@ -72,6 +73,7 @@ export function mountClassroom(rerender: () => void): void {
   allTasks = false;
   if (isSample()) {
     detail = sampleClass();
+    pingOnce('class_sample');
     rerender();
   } else if (auth.user) void reload(rerender);
 }
