@@ -13,6 +13,7 @@ import {
   type CoachGame,
   type CoachMove,
 } from '../shared/coach.ts';
+import { gameAccuracy } from '../shared/winrate.ts';
 import { createLocalUser, openDb } from '../server/db.ts';
 import { insertGame } from '../server/games.ts';
 import { saveReview } from '../server/reviews.ts';
@@ -69,7 +70,7 @@ describe('coachFacts', () => {
     expect([f.wins, f.losses, f.draws]).toEqual([1, 2, 0]);
     expect(f.perGame.blunder).toBe(1);
     expect(f.motifs[0]).toEqual({ kind: 'hanging', count: 3, games: 3 });
-    expect(f.accuracy).toBe(50); // (5 + 95) / 2
+    expect(f.accuracy).toBe(Math.round(gameAccuracy(50))); // (5 + 95) / 2, đổi sang thang chess.com
   });
 
   it('chỉ tính nước của người chơi, không tính nước đối thủ', () => {

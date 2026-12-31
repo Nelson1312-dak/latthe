@@ -1,4 +1,4 @@
-// Chấm nước đi theo công thức của Lichess.
+// Chấm nước đi: % thắng theo công thức của Lichess, ngưỡng xếp loại và thang độ chính xác theo chess.com.
 // Điểm engine luôn tính theo góc nhìn bên Trắng: cp > 0 là Trắng hơn.
 
 export type Score = { cp: number; mate?: undefined } | { mate: number; cp?: undefined };
@@ -31,7 +31,25 @@ export function moveAccuracy(winBefore: number, winAfter: number): number {
   return Math.max(0, Math.min(100, a));
 }
 
-export const THRESHOLD = { inaccuracy: 0.1, mistake: 0.2, blunder: 0.3 } as const;
+/**
+ * Mất bao nhiêu cơ hội thắng (thang -1..1) thì bị gắn nhãn. Đúng bảng chess.com công bố
+ * (support.chess.com, bài 8572705): mất 5% là Thiếu chính xác, 10% là Sai, 20% là Sai nghiêm trọng.
+ */
+export const THRESHOLD = { inaccuracy: 0.1, mistake: 0.2, blunder: 0.4 } as const;
+
+/**
+ * Độ chính xác cả ván để HIỆN RA, theo thang chess.com. `raw` là trung bình cộng độ chính xác
+ * từng nước: thứ được tính và lưu lại, không đổi khi chỉnh thang.
+ *
+ * chess.com không công bố công thức. Đo 31/12/2026 trên 47 ván công khai có sẵn điểm của họ (Elo
+ * 300–2200): `raw` xếp hạng rất khớp (tương quan 0,93) nhưng cao hơn trung bình 14 điểm. Hệ số tìm
+ * trên 22 ván, kiểm trên 25 ván khác: còn lệch trung bình 4 điểm, không thiên về bên nào.
+ */
+export function gameAccuracy(raw: number): number {
+  // Dưới 60 (ván cực ngắn, đi hỏng gần hết) chưa có ván nào để đo: hạ dần về 0 thay vì rơi thẳng
+  const v = raw >= 60 ? 100 - 1.95 * (100 - raw) : (raw * 22) / 60;
+  return Math.round(Math.min(100, Math.max(0, v)) * 10) / 10;
+}
 
 /** Cơ hội thắng (-1..1) từ mức này trở lên là thắng chắc: khoảng hơn 8 điểm (cỡ một Hậu). */
 export const STILL_WINNING = 0.9;

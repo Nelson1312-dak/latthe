@@ -462,21 +462,31 @@ trong cột phải của tab Chơi (và ván online), **không sang màn khác**
 của Stockfish chạy trong trình duyệt — không phải AI, không tốn server.
 
 **Chấm ngầm trong lúc chơi** (`src/analysis/precompute.ts`): mỗi thế cờ vừa có là
-một engine riêng (không đụng engine đang đánh) chấm ngay, 300ms/thế cờ, 2 dòng.
+một engine riêng (không đụng engine đang đánh) chấm ngay, 300ms/thế cờ, 3 dòng.
 Hết ván chỉ việc lấy kết quả: đo được 0,4 giây cho ván 12 nước. Ván online cũng
 chấm ngầm nhưng chỉ hiện khi ván xong.
 
-Bảng xem lại (`src/ui/report.ts`), từ trên xuống — ít chữ, một chỗ để mắt nhìn:
+Bảng xem lại (`src/ui/report.ts`), từ trên xuống — ít chữ, một chỗ để mắt nhìn. Lời giải thích đứng
+trước con số: máy tính 1366x768 phải thấy trọn thẻ, điện thoại thẻ nằm ngay dưới bàn cờ.
 
-- **Độ chính xác**: số của mình to, của đối thủ nhỏ bên phải. Không thanh, không %.
-- **Nhịp ván**: dải ô, mỗi ô một nước của mình, tô theo xếp loại; nước càng hỏng
-  ô càng cao. Bấm ô → bàn cờ nhảy tới nước đó.
 - **Khoảnh khắc** (tối đa 5 nước hỏng nặng nhất) dạng thẻ nhỏ, nút chữ "Tiếp" nhảy
-  tới cái sau (không dùng cặp ‹ ›: trùng dáng với thanh ◁ ▷ của sổ nước ngay dưới), và **thẻ nước đang xem**: xếp loại, vì sao (bộ nhận diện mô-típ: để hở
-  quân, đòn đôi…), "Nên đi … — chiếu hết sau N nước / thế cờ …", thế cờ của bạn đổi
-  ra sao **bằng lời** (thắng rõ → ngang ngửa), không in điểm engine (−19.0 khi cầm
-  Đen là điểm theo Trắng, người mới đọc ngược).
-- Không biểu đồ, không bảng đếm 7 loại, không nút "Nước hỏng trước/sau" to.
+  tới cái sau (không dùng cặp ‹ ›: trùng dáng với thanh ◁ ▷ của sổ nước ngay dưới).
+- **Thẻ nước đang xem** (nước nào cũng có, cả nước hay): xếp loại; vì sao; đối thủ có thể đáp gì; thế
+  cờ đổi ra sao **bằng lời** (thắng rõ → ngang ngửa), không in điểm engine (−19.0 khi cầm Đen là
+  điểm theo Trắng, người mới đọc ngược). Không nhắc lại cái nhãn: không nhận ra kiểu lỗi nào thì
+  nước đáp của đối thủ chính là lý do. Trên máy tính thẻ giữ chỗ tối thiểu để phần dưới không nhảy.
+- **Chữ đáng chú ý được tô** (`highlight` trong `src/analysis/explain.ts`): quân + ô và tên đòn, nền
+  màu xếp loại của nước, chỉ trong câu "vì sao". Ô được nhắc tới thì trên bàn có vòng tròn cùng màu.
+- **Nên đi** (nước hỏng) / **Nước tốt khác** (nước hay): tối đa 3 dòng, mỗi dòng nước | làm được gì |
+  ghi chú. Bấm dòng nào mũi tên trên bàn chỉ nước đó; nước hỏng thì mũi tên tự chỉ nước mạnh nhất.
+  Không liệt kê nước đã đi, nước kém hẳn nước đầu (mất từ 10% cơ hội thắng), nước bị chiếu hết.
+- Lý do của từng nước tính từ luật cờ (`moveReason`), không phải AI; không chắc thì để trống.
+- **Độ chính xác**: số của mình to, của đối thủ nhỏ bên phải. Không thanh, không %. Dưới nó là đồ thị
+  thế cờ: bấm điểm nào thì bàn cờ nhảy tới nước đó.
+- **Thang điểm theo chess.com** (`shared/winrate.ts`): Thiếu chính xác / Sai / Sai nghiêm trọng là mất
+  5 / 10 / 20% cơ hội thắng. Độ chính xác hiện ra luôn đi qua `gameAccuracy` (số lưu trong máy chủ
+  là số thô): đo trên 47 ván có điểm của chess.com, lệch trung bình 4 điểm thay vì 14.
+- Không bảng đếm 7 loại, không nút "Nước hỏng trước/sau" to.
 
 Ván đã lưu (tab Chấm ván hoặc Hồ sơ, `#/xem-lai?game=N`) và ván được chia sẻ mở đúng
 bố cục này: bàn cờ trái, bảng xem lại + sổ nước + nút tua phải.

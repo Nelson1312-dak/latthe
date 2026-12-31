@@ -33,7 +33,7 @@ import { homeSide, mountHome, resetHome } from './ui/screens/home.ts';
 import { handlePlayClick, mountPlay, play, playBar, setBotLevel } from './ui/screens/play.ts';
 import { playBot } from './ui/screens/play-bot.ts';
 import type { Side } from '../shared/chess.ts';
-import { focusReviewView, pickReviewView } from './ui/report.ts';
+import { focusReviewView, pickBestMove, pickReviewView } from './ui/report.ts';
 import { enterReview, handleReviewClick, handleReviewInput, handleReviewPaste, handleReviewSubmit, mountReview, review } from './ui/screens/review.ts';
 import { handleTrainClick, mountTrain, startDaily, startLesson, startPuzzleId, syncClassRun, train } from './ui/screens/train.ts';
 import { handleLearnClick, learn, mountLearn, resetLearn } from './ui/screens/learn.ts';
@@ -442,7 +442,7 @@ function hiệnNướcĐangXem(root: ParentNode, nướcTrước: string | null)
     else if (h.bottom > c.bottom - thanh) {
       // Đang đọc thẻ "vì sao nước này hỏng" (bấm Tiếp, ◁ ▷) thì đừng cuộn nó khỏi màn để
       // theo sổ nước. Đã kéo xuống đọc sổ rồi thì cứ theo.
-      const thẻ = cột.querySelector('.rv-focus > p')?.getBoundingClientRect().top ?? -Infinity;
+      const thẻ = cột.querySelector('.rv-focus .rv-move')?.getBoundingClientRect().top ?? -Infinity;
       if (thẻ < c.top - 1) cột.scrollTop += h.bottom - (c.bottom - thanh);
     }
   }
@@ -746,6 +746,16 @@ document.addEventListener('click', (e) => {
   }
   if (el.closest('[data-mini-back]')) {
     closeMini();
+    return;
+  }
+
+  // Bảng chấm: bấm một nước nên đi thì mũi tên trên bàn cờ chỉ nước đó
+  const nênĐi = el.closest<HTMLElement>('[data-best]');
+  if (nênĐi) {
+    const i = Number(nênĐi.dataset.best);
+    pickBestMove(i);
+    render();
+    document.querySelector<HTMLElement>(`[data-best="${i}"]`)?.focus({ preventScroll: true });
     return;
   }
 

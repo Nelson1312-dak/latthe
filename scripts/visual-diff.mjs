@@ -31,6 +31,11 @@ const MÀN = [
   ['thiet-ke', 'thiet-ke'],
   ['cai-dat', 'choi', 'settings'],
 ];
+/** Ván đã chấm sẵn (design/van-mau.json, giả làm ván được chia sẻ): chụp bảng chấm mà không phải chạy engine. */
+const VÁN_MẪU = [
+  ['cham-tot', 19],
+  ['cham-hong', 20],
+];
 const CỠ = [
   ['dt', 390, 844],
   ['mt', 1440, 900],
@@ -124,13 +129,18 @@ try {
       }
     });
     const page = await ctx.newPage();
-    for (const [tên, route, thêm] of MÀN) {
-      await page.goto(`${base}/#/${route}`, { waitUntil: 'networkidle' });
+    await page.route('**/api/share/vanmau01', (r) => r.fulfill({ contentType: 'application/json', body: readFileSync('design/van-mau.json', 'utf8') }));
+    for (const [tên, route, thêm] of [...MÀN, ...VÁN_MẪU.map(([t, ply]) => [t, null, ply])]) {
+      await page.goto(route === null ? `${base}/van/vanmau01` : `${base}/#/${route}`, { waitUntil: 'networkidle' });
       await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}' });
       await page.waitForFunction(() => !!document.querySelector('#piece-sprite svg'));
       if (thêm === 'settings') {
         await page.locator('button[title="Cài đặt"]:visible').first().click();
         await page.waitForSelector('.settings');
+      }
+      if (route === null) {
+        await page.locator(`.move[data-ply="${thêm}"]`).evaluate((e) => e.click());
+        await page.evaluate(() => scrollTo(0, innerWidth < 800 ? 330 : 0));
       }
       await page.waitForTimeout(400);
       const file = `${tên}-${cỡ}.png`;

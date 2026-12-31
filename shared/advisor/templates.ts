@@ -15,7 +15,7 @@ const MOTIF_TEXT: Record<MotifKind, (f: Facts, m: Facts['the'][number]) => strin
       ? `${m.piece} ở ${m.square} đang bị ${m.by} nhắm. Đối thủ ăn thì bạn ăn lại được, nhưng mất ${m.piece} chỉ lấy về ${m.by} là lỗ.`
       : `${m.piece} ở ${m.square} đang không được ai bảo vệ, đối thủ ăn được mà bạn không ăn lại được.`,
   fork: (_f, m) =>
-    `${m.piece} đối thủ nhảy vào ${m.square} là đòn đôi: cùng lúc nhắm ${(m.targets ?? []).join(' và ')}. Chỉ cứu được một quân.`,
+    `${m.piece} đối thủ nhảy vào ${m.square} là đòn đôi: cùng lúc nhắm ${(m.targetNames ?? m.targets ?? []).join(' và ')}. Chỉ cứu được một quân.`,
   missedCapture: (_f, m) => `Bạn bỏ lỡ nước ${m.san}: ${m.piece} ở ${m.square} đang không ai bảo vệ.`,
   backRank: (_f, m) =>
     `Vua ở ${m.square} bị chính Tốt nhà chắn hết đường thoát, mà đối thủ đã xuống được hàng cuối.`,

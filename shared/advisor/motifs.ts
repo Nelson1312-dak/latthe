@@ -26,6 +26,8 @@ export interface Motif {
   by?: string;
   /** Ô bị tấn công, dùng cho đòn đôi. */
   targets?: Square[];
+  /** Các ô đó đang có quân gì, quân quý trước: "Vua e1", "Xe a1". */
+  targetNames?: string[];
   /** Nước đi liên quan, dạng SAN. */
   san?: string;
 }
@@ -111,7 +113,9 @@ export function forkAfter(fenAfter: string, replyUci: string): Motif | null {
     }
   }
   if (targets.length < 2) return null;
-  return { kind: 'fork', square: to, piece: PIECE_NAME[moved.piece], targets, san: moved.san };
+  const quý = (sq: Square) => (board.get(sq)!.type === 'k' ? 100 : VALUE[board.get(sq)!.type]);
+  const targetNames = [...targets].sort((a, b) => quý(b) - quý(a)).map((sq) => `${PIECE_NAME[board.get(sq)!.type]} ${sq}`);
+  return { kind: 'fork', square: to, piece: PIECE_NAME[moved.piece], targets, targetNames, san: moved.san };
 }
 
 /**

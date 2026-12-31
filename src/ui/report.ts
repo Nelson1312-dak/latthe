@@ -7,8 +7,8 @@
 // Bố cục cột phải sau ván, từ trên xuống:
 // 1. Độ chính xác: của bạn (to) và của đối thủ (nhỏ).
 // 2. Nhịp ván: mỗi ô một nước của bạn, tô theo xếp loại — thấy ngay ván đổ ở đâu.
-// 3. Khoảnh khắc đáng xem (tối đa 5) và thẻ nước đang xem: vì sao hỏng, nên đi gì,
-//    thế cờ đổi ra sao. Nút "Tiếp" nhảy tới khoảnh khắc sau; bàn cờ đi theo.
+// 3. Khoảnh khắc đáng xem (tối đa 5) và thẻ nước đang xem (nước nào cũng có): vì sao hay/dở,
+//    thế cờ đổi ra sao, ba nước tốt nhất kèm lý do. Nút "Tiếp" nhảy tới khoảnh khắc sau; bàn cờ đi theo.
 // Lời giải thích lấy từ engine và bộ nhận diện mô-típ, không gọi AI — AI chỉ làm
 // Huấn luyện viên nhìn cả lịch sử ván (Hồ sơ).
 
@@ -18,11 +18,12 @@ import { loadOpenings } from '../analysis/openings.ts';
 import { CLASS_LABEL } from '../board/Board.ts';
 import { Game, type Side } from '../../shared/chess.ts';
 import type { Square } from '../../shared/fen.ts';
-import { scoreFor, winningChances, type MoveClass } from '../../shared/winrate.ts';
+import { gameAccuracy, scoreFor, THRESHOLD, winningChances, type MoveClass, type Score } from '../../shared/winrate.ts';
 import { whyText } from '../../shared/advisor/templates.ts';
 import { factsForMove } from '../app/advisor.ts';
 import { swapRoles, thếCờ } from '../analysis/words.ts';
-import { classBadge, figurine, moveText, notice } from './components/index.ts';
+import { highlight, moveReason } from '../analysis/explain.ts';
+import { classBadge, esc, figurine, moveText, notice } from './components/index.ts';
 import { icon } from './icons.ts';
 import type { ShareState } from '../app/share.ts';
 
@@ -117,20 +118,40 @@ export function momentsOf(r: ReviewResult, me: Side | null): ReviewedMove[] {
     .sort((a, b) => a.ply - b.ply);
 }
 
-/** Nhãn xếp loại và mũi tên nước nên đi, cho thế cờ sau nước `ply`. */
+/** Nước nên đi người xem vừa bấm để chỉ trên bàn cờ. */
+let đangChỉ: { move: ReviewedMove; i: number } | null = null;
+let nướcĐangXem: ReviewedMove | null = null;
+
+export function pickBestMove(i: number): void {
+  if (nướcĐangXem) đangChỉ = { move: nướcĐangXem, i };
+}
+
+/** Nước nên đi đang được mũi tên chỉ: nước vừa bấm; không thì nước tốt nhất, nhưng chỉ khi nước đã đi là nước hỏng. */
+function shownBest(m: ReviewedMove): number {
+  if (đangChỉ?.move === m) return đangChỉ.i;
+  return BAD_MOVES.includes(m.cls) && m.best[0] && m.best[0].uci !== m.uci ? 0 : -1;
+}
+
+/** Nhãn xếp loại, ô được nhắc trong lời giải thích, và mũi tên nước nên đi, cho thế cờ sau nước `ply`. */
 export function boardMarks(
   r: ReviewResult | null,
   ply: number,
-): { badge?: { square: Square; cls: MoveClass }; arrows?: { from: Square; to: Square; kind: 'coach' }[] } {
+): {
+  badge?: { square: Square; cls: MoveClass };
+  noted?: { squares: Square[]; cls: MoveClass };
+  arrows?: { from: Square; to: Square; kind: 'coach' }[];
+} {
   const m = r && ply > 0 ? r.moves[ply - 1] : null;
   if (!m) return {};
-  const best = m.best[0];
+  const đích = m.uci.slice(2, 4) as Square;
+  const best = m.best[shownBest(m)];
+  const lỗi = BAD_MOVES.includes(m.cls) ? factsForMove(m, r!.moves[ply]?.best[0]).the[0] : undefined;
+  // Ô của nước vừa đi đã có khung xếp loại; "bỏ lỡ" là chuyện của thế cờ trước, mũi tên đã chỉ
+  const squares = !lỗi || lỗi.kind === 'missedCapture' ? [] : (lỗi.targets ?? (lỗi.square ? [lỗi.square] : [])).filter((x) => x !== đích);
   return {
-    badge: { square: m.uci.slice(2, 4) as Square, cls: m.cls },
-    arrows:
-      BAD_MOVES.includes(m.cls) && best && best.uci !== m.uci
-        ? [{ from: best.uci.slice(0, 2) as Square, to: best.uci.slice(2, 4) as Square, kind: 'coach' }]
-        : undefined,
+    badge: { square: đích, cls: m.cls },
+    noted: squares.length ? { squares: squares as Square[], cls: m.cls } : undefined,
+    arrows: best ? [{ from: best.uci.slice(0, 2) as Square, to: best.uci.slice(2, 4) as Square, kind: 'coach' }] : undefined,
   };
 }
 
@@ -165,44 +186,80 @@ export interface PanelView {
   coach?: boolean;
 }
 
-const CLASS_NOTE: Partial<Record<MoveClass, string>> = {
-  best: 'Đúng nước engine chọn.',
-  good: 'Nước ổn, thế cờ giữ nguyên.',
-  book: 'Nước theo sách khai cuộc.',
-};
+const hoa = (x: string) => (x ? x[0].toUpperCase() + x.slice(1) : x);
 
-/** Nước nên đi, kèm điều nó mang lại, nhìn từ bên vừa đi. */
-function betterLine(m: ReviewedMove): string {
-  const best = m.best[0];
-  if (!best || best.uci === m.uci) return '';
-  const s = scoreFor(best.score, m.side);
-  const được =
-    s.mate !== undefined && s.mate > 0 ? `chiếu hết sau ${s.mate} nước` : `thế cờ ${thếCờ(best.score, m.side)}`;
-  return `<p class="rv-better"><span>Nên đi</span>${figurine(best.san, m.side)}<span class="rv-note">— ${được}</span></p>`;
+/** Lời cho nước không hỏng: nó làm được gì. Nhãn "Tốt nhất", "Khai cuộc chuẩn" đã ở ngay trên, không nhắc lại. */
+function praise(m: ReviewedMove, prev?: ReviewedMove): string {
+  const làm = moveReason(m.fenBefore, m.uci, prev);
+  const duyNhất = m.cls === 'best' && m.best[1] && lossAgainstBest(m, m.best[1].score) >= THRESHOLD.mistake;
+  const câu = [...(làm ? [`${hoa(làm)}.`] : []), ...(duyNhất ? ['Nước duy nhất: các nước khác đều kém hẳn.'] : [])];
+  if (câu.length) return câu.join(' ');
+  if (m.cls === 'book') return 'Nước quen thuộc trong sách khai cuộc.';
+  return m.cls === 'best' ? 'Engine không tìm được nước nào hơn.' : 'Nước ổn, thế cờ gần như giữ nguyên.';
 }
 
-/** Thẻ nước đang xem: xếp loại, vì sao, nên đi gì, thế cờ đổi ra sao. */
-function focusCard(m: ReviewedMove | null, me: Side | null, meName?: string, reply?: ReviewedMove['best'][number], view: Side | null = me): string {
-  if (!m) return `<p class="rv-why">Thế cờ đầu ván.</p>`;
+/** Đi nước có điểm này thay vì nước tốt nhất thì mất bao nhiêu cơ hội thắng (thang -1..1). */
+const lossAgainstBest = (m: ReviewedMove, score: Score) =>
+  (m.side === 'w' ? 1 : -1) * (winningChances(m.best[0].score) - winningChances(score));
+
+/**
+ * Các nước tốt nhất ở thế cờ trước nước này (tối đa 3): mỗi nước làm được gì. Bấm để xem trên bàn.
+ * Không có nước đã đi (thẻ vừa nói về nó), nước kém hẳn nước đầu, hay nước đi vào chỗ bị chiếu hết.
+ */
+function bestMoves(m: ReviewedMove, prev?: ReviewedMove): string {
+  if (!m.best.length) return '';
+  const chỉ = shownBest(m);
+  const bịHết = (score: Score) => (scoreFor(score, m.side).mate ?? 0) < 0;
+  const đầu = thếCờ(m.best[0].score, m.side);
+  const hàng = m.best.slice(0, 3).map((b, i) => {
+    if (b.uci === m.uci) return '';
+    if (i && (lossAgainstBest(m, b.score) >= THRESHOLD.mistake || (bịHết(b.score) && !bịHết(m.best[0].score)))) return '';
+    const mate = scoreFor(b.score, m.side).mate ?? 0;
+    const thế = thếCờ(b.score, m.side);
+    const ghi = mate > 0 ? `chiếu hết sau ${mate} nước` : mate < 0 ? `bị chiếu hết sau ${-mate} nước` : i === 0 ? 'mạnh nhất' : thế !== đầu ? thế : '';
+    return (
+      `<button class="rv-opt${i === chỉ ? ' is-current' : ''}" data-best="${i}" aria-pressed="${i === chỉ}">` +
+      `${figurine(b.san, m.side)}<span class="rv-opt-why">${esc(hoa(moveReason(m.fenBefore, b.uci, prev)))}</span>` +
+      `<span class="rv-note">${ghi}</span></button>`
+    );
+  });
+  if (!hàng.some(Boolean)) return '';
+  const tên = BAD_MOVES.includes(m.cls) ? 'Nên đi' : 'Nước tốt khác';
+  return `<div class="rv-best" role="group" aria-label="${tên}"><p class="rv-best-head">${tên}</p>${hàng.join('')}</div>`;
+}
+
+/** Thẻ nước đang xem: xếp loại, vì sao, đối thủ đáp gì, thế cờ đổi ra sao, và các nước nên đi. */
+function focusCard(r: ReviewResult, ply: number, me: Side | null, meName?: string, view: Side | null = me): string {
+  const m = ply > 0 ? (r.moves[ply - 1] ?? null) : null;
+  nướcĐangXem = m;
+  if (!m) return `<div class="rv-card"><p class="rv-why">Thế cờ đầu ván.</p></div>`;
+  const prev = r.moves[ply - 2];
+  const reply = r.moves[ply]?.best[0];
   const bad = BAD_MOVES.includes(m.cls);
   const gọi = (s: Side) => (!me ? (s === 'w' ? 'Trắng' : 'Đen') : s === me ? (meName ?? 'bạn') : 'đối thủ');
   const kia: Side = m.side === 'w' ? 'b' : 'w';
-  const vìSao = () => moveText(swapRoles(whyText(factsForMove(m, reply), { tip: m.side === (me ?? view) }), gọi(m.side), gọi(kia)));
   // Nước đáp lại mạnh nhất: thấy đối thủ làm gì được mới hiểu vì sao nước vừa đi hỏng
+  const đáp = reply && bad && m.cls !== 'miss' ? moveReason(m.fenAfter, reply.uci, m) : '';
+  const facts = bad ? factsForMove(m, reply) : null;
+  // Không nhận ra kiểu lỗi nào thì đừng nhắc lại cái nhãn ("Nước này chưa chính xác"): nước đáp chính là lý do
+  const rõ = !facts || facts.the.length > 0;
+  const vìSao = facts ? moveText(swapRoles(whyText(facts, { tip: m.side === (me ?? view) }), gọi(m.side), gọi(kia))) : praise(m, prev);
   const phạt =
-    reply && (m.cls === 'mistake' || m.cls === 'blunder')
-      ? `<p class="rv-better"><span>${gọi(kia)[0].toUpperCase()}${gọi(kia).slice(1)} có thể đáp</span>${figurine(reply.san, kia)}</p>`
+    reply && bad && m.cls !== 'miss' && (đáp || m.cls !== 'inaccuracy')
+      ? `<p class="rv-why rv-reply"><b>${hoa(gọi(kia))} có thể đáp</b> ${figurine(reply.san, kia)}${đáp ? `: ${rõ ? esc(đáp) : highlight(esc(đáp))}` : ''}.</p>`
       : '';
   const trước = thếCờ(m.scoreBefore, m.side);
   const sau = thếCờ(m.scoreAfter, m.side);
-  return `<p class="rv-move">
+  return `<div class="rv-card" style="--hl:var(--cls-${m.cls})">
+    <p class="rv-move">
       <span class="mono">${moveNo(m)}</span>${figurine(m.san, m.side)}${classBadge(m.cls, 'md')}
-      <b style="color:var(--cls-${m.cls})">${CLASS_LABEL[m.cls]}</b>
+      <b>${CLASS_LABEL[m.cls]}</b>
     </p>
-    <p class="rv-why">${bad ? vìSao() : (CLASS_NOTE[m.cls] ?? '')}</p>
+    ${rõ || !đáp ? `<p class="rv-why">${highlight(esc(vìSao))}</p>` : ''}
     ${phạt}
-    ${bad ? betterLine(m) : ''}
-    ${bad && trước !== sau ? `<p class="rv-shift">Thế cờ của ${gọi(m.side)}: ${trước} → <b>${sau}</b></p>` : ''}`;
+    ${bad && trước !== sau ? `<p class="rv-shift">Thế cờ của ${gọi(m.side)}: ${trước} → <b>${sau}</b></p>` : ''}
+    ${bestMoves(m, prev)}
+  </div>`;
 }
 
 /** Bên đang xem của từng bảng chấm hiện ngay sau ván (màn Chấm ván tự giữ lấy). */
@@ -241,7 +298,6 @@ export function reviewPanel(r: ReviewResult, v: PanelView): string {
 
   // Xem cả hai bên của ván không có "mình": hai con số ngang hàng nhau
   const ngang = !view && !me;
-  const hoa = (x: string) => x[0].toUpperCase() + x.slice(1);
 
   const moments = momentsOf(r, view);
   const idx = moments.findIndex((m) => m.ply === v.ply);
@@ -253,16 +309,8 @@ export function reviewPanel(r: ReviewResult, v: PanelView): string {
     ? `<button class="btn btn-secondary rv-next" data-report-ply="${next.ply}" title="Khoảnh khắc sau">Tiếp</button>`
     : '';
 
-  const current = v.ply > 0 ? (r.moves[v.ply - 1] ?? null) : null;
-
   return `<section class="rv">
     ${viewPicker(view)}
-    <div class="rv-acc${ngang ? ' is-even' : ''}">
-      <div class="rv-acc-main"><b class="mono">${r.accuracy[chính].toFixed(1)}</b><span>độ chính xác của ${tên(chính)}</span></div>
-      <div class="rv-acc-opp"><b class="mono">${r.accuracy[phụ].toFixed(1)}</b><span>${hoa(tên(phụ))}</span></div>
-    </div>
-    ${evalGraph(r, v.ply, view)}
-
     <div class="rv-focus">
       <div class="rv-focus-head">
         <span class="rv-kicker">${
@@ -287,8 +335,13 @@ export function reviewPanel(r: ReviewResult, v: PanelView): string {
               .join('')}</div>`
           : ''
       }
-      ${focusCard(current, me, v.meName?.replace(/[<>&"]/g, ''), current ? r.moves[current.ply]?.best[0] : undefined, view)}
+      ${focusCard(r, v.ply, me, v.meName?.replace(/[<>&"]/g, ''), view)}
     </div>
+    <div class="rv-acc${ngang ? ' is-even' : ''}">
+      <div class="rv-acc-main"><b class="mono">${gameAccuracy(r.accuracy[chính]).toFixed(1)}</b><span>độ chính xác của ${tên(chính)}</span></div>
+      <div class="rv-acc-opp"><b class="mono">${gameAccuracy(r.accuracy[phụ]).toFixed(1)}</b><span>${hoa(tên(phụ))}</span></div>
+    </div>
+    ${evalGraph(r, v.ply, view)}
     ${
       v.coach
         ? `<a class="rv-coach" href="#/huan-luyen">${icon('coach', 18)}<span><b>Huấn luyện viên</b> · lỗi bạn hay lặp lại</span>${icon('next', 14)}</a>`
@@ -349,8 +402,8 @@ export function endSummary(cur: Report | null, pgn: string, me: Side | null): { 
   const tệNhất = [...hỏngHẳn].sort((a, b) => SEVERITY[b.cls] - SEVERITY[a.cls] || a.accuracy - b.accuracy)[0];
   const ô = (v: string, nhãn: string) => `<span><b class="mono">${v}</b> ${nhãn}</span>`;
   const số = me
-    ? ô(r.accuracy[me].toFixed(1), 'chính xác') + ô(String(tốtNhất), 'nước tốt nhất') + ô(String(hỏngHẳn.length), 'nước hỏng')
-    : ô(r.accuracy.w.toFixed(1), 'Trắng') + ô(r.accuracy.b.toFixed(1), 'Đen') + ô(String(hỏngHẳn.length), 'nước hỏng');
+    ? ô(gameAccuracy(r.accuracy[me]).toFixed(1), 'chính xác') + ô(String(tốtNhất), 'nước tốt nhất') + ô(String(hỏngHẳn.length), 'nước hỏng')
+    : ô(gameAccuracy(r.accuracy.w).toFixed(1), 'Trắng') + ô(gameAccuracy(r.accuracy.b).toFixed(1), 'Đen') + ô(String(hỏngHẳn.length), 'nước hỏng');
   const lời = tệNhất
     ? `Đáng xem nhất: ${moveNo(tệNhất)} ${figurine(tệNhất.san, tệNhất.side)} · ${CLASS_LABEL[tệNhất.cls].toLowerCase()}`
     : của.length >= 6

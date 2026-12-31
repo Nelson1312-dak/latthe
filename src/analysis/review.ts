@@ -5,7 +5,7 @@
 // phân tích chứ không phải 2n.
 
 import { Game, type Side } from '../../shared/chess.ts';
-import { classify, moveAccuracy, winPercent, type MoveClass, type Score } from '../../shared/winrate.ts';
+import { classify, moveAccuracy, THRESHOLD, winningChances, winPercent, type MoveClass, type Score } from '../../shared/winrate.ts';
 import { openingAt, type Opening } from './openings.ts';
 
 export interface ReviewedMove {
@@ -100,8 +100,8 @@ export async function reviewGame(pgn: string, engine: Analyser, opts: ReviewOpti
       fenAfter: m.fen,
       scoreBefore,
       scoreAfter,
-      best: before.slice(0, multipv).map((l) => ({ uci: l.uci, san: sanOf(fens[i], l.uci), score: l.score })),
-      cls: classify({ before: scoreBefore, after: scoreAfter, side: m.side, isBest, isBook }),
+      best: ranked(before, m.side).slice(0, multipv).map((l) => ({ uci: l.uci, san: sanOf(fens[i], l.uci), score: l.score })),
+      cls: classify({ before: scoreBefore, after: kinder(scoreAfter, before.find((l) => l.uci === m.uci)?.score, m.side), side: m.side, isBest, isBook }),
       accuracy: Math.round(moveAccuracy(winBefore, winAfter) * 10) / 10,
     };
   });
@@ -117,6 +117,22 @@ export async function reviewGame(pgn: string, engine: Analyser, opts: ReviewOpti
 }
 
 /**
+ * Nước đã đi nằm trong các nước engine gợi ý thì có hai lần đo điểm của nó: ở thế trước và ở thế
+ * sau. Lấy lần nhẹ tội hơn khi xếp loại. Đo với Stockfish bản đầy đủ: khớp nhãn hơn, bớt báo oan.
+ */
+function kinder(after: Score, own: Score | undefined, side: Side): Score {
+  if (!own) return after;
+  return (side === 'w' ? 1 : -1) * (winningChances(own) - winningChances(after)) > 0 ? own : after;
+}
+
+/** Nước đầu là của engine; các nước sau xếp theo điểm (hết giờ giữa chừng thì thứ hạng của chúng có thể cũ). */
+function ranked<T extends { uci: string; score: Score }>(lines: T[], side: Side): T[] {
+  const dấu = side === 'w' ? 1 : -1;
+  const [đầu, ...sau] = lines.filter((l, i) => lines.findIndex((x) => x.uci === l.uci) === i);
+  return đầu ? [đầu, ...sau.sort((a, b) => dấu * (winningChances(b.score) - winningChances(a.score)))] : [];
+}
+
+/**
  * Thế đã hết cờ thì engine không trả dòng nào. Chiếu hết là thắng tuyệt đối, không phải thế
  * ngang: từng lấy mặc định 0 nên chính nước chiếu hết bị chấm 8,5 điểm chính xác.
  */
@@ -125,8 +141,18 @@ function scoreAtEnd(fen: string): Score {
   return o && o.winner !== 'draw' ? { mate: o.winner === 'w' ? 1 : -1 } : { cp: 0 };
 }
 
-/** Bản chấm đã lưu trước khi sửa lỗi trên: chữa lại nước chiếu hết cuối ván lúc đọc ra. */
-export function repairMateEnd(r: ReviewResult): ReviewResult {
+/**
+ * Bản chấm lưu từ trước, chữa lúc đọc ra cho khớp cách chấm bây giờ: nước chiếu hết cuối ván (lỗi
+ * trên), và "Sai nghiêm trọng" theo ngưỡng cũ 15% nay chỉ là "Sai".
+ */
+export function upgradeReview(r: ReviewResult): ReviewResult {
+  const nhẹHơn = (m: ReviewedMove) =>
+    m.cls === 'blunder' && (m.side === 'w' ? 1 : -1) * (winningChances(m.scoreBefore) - winningChances(m.scoreAfter)) < THRESHOLD.blunder;
+  if (r.moves.some(nhẹHơn)) r = { ...r, moves: r.moves.map((m) => (nhẹHơn(m) ? { ...m, cls: 'mistake' } : m)) };
+  return repairMateEnd(r);
+}
+
+function repairMateEnd(r: ReviewResult): ReviewResult {
   const last = r.moves.at(-1);
   if (!last?.san.endsWith('#') || last.scoreAfter.mate !== undefined) return r;
   const moves = [...r.moves.slice(0, -1), { ...last, scoreAfter: { mate: last.side === 'w' ? 1 : -1 }, accuracy: 100 }];

@@ -81,7 +81,14 @@ export class Engine {
     if (info) {
       // Chỉ giữ dòng sâu nhất của mỗi multipv
       const old = this.lines.get(info.multipv);
-      if (!old || info.depth >= old.depth) this.lines.set(info.multipv, info);
+      if (!old || info.depth >= old.depth) {
+        // Hết giờ giữa một lượt đào sâu: nước vừa lên hạng còn bản cũ của nó ở hạng dưới. Đẩy nước
+        // bị thay xuống chỗ đó, không thì một nước hiện hai lần trong danh sách.
+        for (const [i, l] of this.lines) {
+          if (i !== info.multipv && old && l.pv[0] === info.pv[0]) this.lines.set(i, { ...old, multipv: i });
+        }
+        this.lines.set(info.multipv, info);
+      }
       return;
     }
     if (line.startsWith('bestmove') && this.pending) {

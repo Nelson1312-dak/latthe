@@ -12,7 +12,8 @@ import type { Score } from '../../shared/winrate.ts';
 import type { Analyser } from './review.ts';
 
 export const REVIEW_MS = 300;
-export const REVIEW_PV = 2;
+/** Ba nước tốt nhất của mỗi thế cờ, để gợi ý cho từng nước. Đo thử: chấm không kém bản 2 dòng. */
+export const REVIEW_PV = 3;
 /** Nhớ tối đa ngần này thế cờ (một ván dài ~150), bỏ cái cũ nhất. */
 const MAX_CACHE = 600;
 

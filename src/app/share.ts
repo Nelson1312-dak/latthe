@@ -6,7 +6,7 @@
 
 import { copyText } from './copy.ts';
 import type { ReviewResult } from '../analysis/review.ts';
-import type { MoveClass } from '../../shared/winrate.ts';
+import { gameAccuracy, type MoveClass } from '../../shared/winrate.ts';
 
 export interface ShareMeta {
   white: string;
@@ -129,8 +129,8 @@ export async function shareImage(review: ReviewResult, meta: ShareMeta): Promise
   g.fillStyle = '#a7a5a3';
   g.font = font(600, 22);
   g.fillText('ĐỘ CHÍNH XÁC', 88, 300);
-  row(326, meta.white, review.accuracy.w, meta.side === 'w');
-  row(376, meta.black, review.accuracy.b, meta.side === 'b');
+  row(326, meta.white, gameAccuracy(review.accuracy.w), meta.side === 'w');
+  row(376, meta.black, gameAccuracy(review.accuracy.b), meta.side === 'b');
 
   // Nhịp ván: mỗi ô một nước (của người chia sẻ, hoặc cả ván nếu hai người một máy)
   const mine = review.moves.filter((m) => !meta.side || m.side === meta.side);

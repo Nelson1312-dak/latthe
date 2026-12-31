@@ -11,7 +11,7 @@ import { recentGames, type GameRow } from '../../app/games.ts';
 import { progress, type Progress } from '../../app/training.ts';
 import { CLASS_LABEL } from '../../board/Board.ts';
 import { END_TEXT, type EndReason } from '../../../shared/chess.ts';
-import type { MoveClass } from '../../../shared/winrate.ts';
+import { gameAccuracy, type MoveClass } from '../../../shared/winrate.ts';
 import { loadCoach, type CoachData } from '../../app/coach.ts';
 import { MOTIF_NAME } from '../../../shared/coach.ts';
 
@@ -57,7 +57,7 @@ export const gameRow = (g: GameRow) => {
     ${sideGlyph(g.playerSide)}
     <span class="log-name">${esc(who)}</span>
     <span class="log-result result-${win}">${text} · ${END_TEXT[g.reason as EndReason] ?? g.reason}</span>
-    ${g.accuracy != null ? `<span class="log-acc mono" title="Độ chính xác">${g.accuracy.toFixed(1)}</span>` : '<span class="log-acc"></span>'}
+    ${g.accuracy != null ? `<span class="log-acc mono" title="Độ chính xác">${gameAccuracy(g.accuracy).toFixed(1)}</span>` : '<span class="log-acc"></span>'}
     <span class="log-when">${g.moveCount} nước · ${when(g.createdAt)}</span>
   </a>`;
 };

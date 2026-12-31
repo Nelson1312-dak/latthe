@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classify, formatScore, moveAccuracy, winningChances, winPercent } from '../shared/winrate';
+import { classify, formatScore, gameAccuracy, moveAccuracy, winningChances, winPercent } from '../shared/winrate';
 
 describe('winrate', () => {
   it('cân bằng là 50%', () => {
@@ -51,6 +51,35 @@ describe('classify', () => {
   it('nước tốt nhất và nước sách', () => {
     expect(classify({ before: { cp: 0 }, after: { cp: 0 }, side: 'w', isBest: true })).toBe('best');
     expect(classify({ before: { cp: 0 }, after: { cp: 0 }, side: 'w', isBest: false, isBook: true })).toBe('book');
+  });
+});
+
+describe('ngưỡng của chess.com: mất 5 / 10 / 20 % cơ hội thắng', () => {
+  // Trắng đang 50%; điểm sau nước đi để còn đúng ngần này %
+  const cp = (phầnTrăm: number) => ({ cp: -Math.log(100 / phầnTrăm - 1) / 0.00368208 });
+  it.each([
+    [46, 'good'],
+    [44, 'inaccuracy'],
+    [39, 'mistake'],
+    [31, 'mistake'],
+    [29, 'blunder'],
+  ])('còn %i%% thì là %s', (còn, cls) => {
+    expect(classify({ before: { cp: 0 }, after: cp(còn), side: 'w', isBest: false })).toBe(cls);
+  });
+});
+
+describe('gameAccuracy: độ chính xác hiện ra, theo thang chess.com', () => {
+  it('đi hoàn hảo vẫn là 100, và không ra ngoài 0–100', () => {
+    expect(gameAccuracy(100)).toBe(100);
+    expect(gameAccuracy(0)).toBe(0);
+  });
+  it('hạ theo thang đã đo', () => {
+    expect(gameAccuracy(90)).toBe(80.5);
+    expect(gameAccuracy(66.9)).toBeCloseTo(35.5, 0);
+  });
+  it('đi đúng hơn thì điểm luôn cao hơn, không nhảy bậc ở chỗ nối', () => {
+    for (let r = 1; r <= 100; r++) expect(gameAccuracy(r)).toBeGreaterThan(gameAccuracy(r - 1));
+    expect(gameAccuracy(60) - gameAccuracy(59.9)).toBeLessThan(0.5);
   });
 });
 

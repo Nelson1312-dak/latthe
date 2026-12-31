@@ -1902,24 +1902,93 @@ button.top-link {
   line-height: 1.5;
   color: var(--text-1);
 }
-.rv-better {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-1);
-}
-.rv-better > span:first-child {
-  color: var(--accent-text);
-}
 .rv-note {
   margin: 0;
   font-weight: 400;
   font-size: var(--fs-sm);
   color: var(--text-2);
+}
+/* Chữ đáng chú ý trong lời giải thích: tô nền theo màu xếp loại của nước (--hl đặt ở .rv-card) */
+.rv-card {
+  display: grid;
+  gap: var(--s-2);
+}
+.rv-card mark {
+  padding: 1px 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--hl) 26%, transparent);
+  color: inherit;
+}
+.rv-reply b {
+  font-weight: 600;
+}
+@media (min-width: 1101px) {
+  /* Lời giải thích dài ngắn khác nhau theo nước: giữ chỗ để điểm số, đồ thị và sổ bên dưới không nhảy khi tua */
+  .rv-card {
+    align-content: start;
+    min-height: 228px;
+  }
+}
+@media (max-width: 1100px) {
+  /* Bàn cờ ở trên, thẻ giải thích ngay dưới: bấm nước nên đi còn thấy mũi tên đổi trên bàn */
+  .rv-card {
+    order: -1;
+    padding-bottom: var(--s-2);
+  }
+  .rv-chip {
+    min-height: 44px;
+  }
+}
+/* Các nước tốt nhất: nước | làm được gì | ghi chú. Bấm thì mũi tên trên bàn chỉ nước đó. */
+.rv-best {
+  display: grid;
+  margin-top: var(--s-1);
+  border-top: 1px solid var(--line);
+}
+.rv-best-head {
+  margin: var(--s-2) 0 var(--s-1);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.rv-opt {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 34px;
+  padding: var(--s-1) var(--s-2);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.rv-opt .san {
+  font-weight: 600;
+}
+.rv-opt:hover .rv-opt-why {
+  color: var(--text-1);
+}
+.rv-opt-why {
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.rv-opt.is-current {
+  background: var(--bg-3);
+  border-bottom-color: var(--text-1);
+}
+.rv-opt .rv-note {
+  white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  .rv-opt {
+    min-height: 44px;
+  }
 }
 .rv-shift {
   margin: 0;

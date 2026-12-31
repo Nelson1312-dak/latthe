@@ -63,6 +63,8 @@ export interface BoardOptions {
   /** Ô đang ở dưới quân bị kéo. */
   hover?: Square;
   badge?: ClassBadge;
+  /** Ô được nhắc trong lời giải thích (quân đang hở, quân bị đòn đôi): viền màu xếp loại. */
+  noted?: { squares: Square[]; cls: MoveClass };
   /** Ván đã xong: huy hiệu trên hai ô Vua (thắng, bị chiếu hết, hòa...). */
   endBadges?: EndBadge[];
   /** Ô đang được bàn phím trỏ tới (chỉ hiện khi người chơi dùng bàn phím). */
@@ -404,6 +406,14 @@ export function boardSvg(o: BoardOptions): string {
         `<text x="${x + r + 2}" y="${y + r + 2.5}" text-anchor="middle" dominant-baseline="central" ` +
         `font-size="${(r * 1.25).toFixed(1)}" font-weight="800" fill="#fff">${a.label}</text></g>`,
     );
+  }
+
+  for (const sq of o.noted?.squares ?? []) {
+    const [cx, cy] = centre(sq, or);
+    // Lót viền tối: đỏ trên ô xanh lá gần như chỉ khác nhau ở sắc màu, người mù màu không thấy
+    const vòng = (màu: string, dày: number) =>
+      `<circle class="noted" cx="${cx}" cy="${cy}" r="${SQ * 0.42}" fill="none" stroke="${màu}" stroke-width="${SQ * dày}"/>`;
+    parts.push(vòng('rgb(0 0 0 / .55)', 0.11), vòng(`var(--cls-${o.noted!.cls})`, 0.065));
   }
 
   // Xếp loại nước vừa đi: khung màu quanh ô đến + một nhãn vuông dán ở góc

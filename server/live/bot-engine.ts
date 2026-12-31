@@ -85,6 +85,9 @@ class BotEngine {
         const pv = / pv (\S+)/.exec(line)?.[1];
         if (!pv) continue;
         const v = mate ? (Number(mate[1]) > 0 ? 100_000 - Number(mate[1]) : -100_000 - Number(mate[1])) : Number(cp?.[1] ?? 0);
+        // Nước vừa đổi hạng thì bản cũ của nó ở hạng khác phải nhường chỗ (như src/engine/engine.ts)
+        const cũ = this.lines.get(mpv);
+        for (const [i, l] of this.lines) if (i !== mpv && cũ && l.uci === pv) this.lines.set(i, cũ);
         this.lines.set(mpv, { uci: pv, cp: v });
       } else if (line.startsWith('bestmove')) {
         const b = this.onBest;

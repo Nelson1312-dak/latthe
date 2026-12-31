@@ -9,6 +9,7 @@
 import { Game } from './chess.ts';
 import { material, type Square } from './fen.ts';
 import { detectMotifs, type MotifKind } from './advisor/motifs.ts';
+import { gameAccuracy } from './winrate.ts';
 
 export const COACH_VERSION = 'c2';
 /** Xem tối đa ngần này ván gần nhất. */
@@ -218,11 +219,11 @@ export function coachFacts(xs: GameInsight[]): CoachFacts {
     wins,
     losses,
     draws,
-    accuracy: moves ? Math.round(accSum / moves) : 0,
+    accuracy: moves ? Math.round(gameAccuracy(accSum / moves)) : 0,
     phases: ['khai cuộc', 'trung cuộc', 'tàn cuộc']
       .map((name) => ({ name, p: byPhase.get(name) ?? { n: 0, sum: 0 } }))
       .filter((x) => x.p.n >= 15)
-      .map((x) => ({ name: x.name, accuracy: Math.round(x.p.sum / x.p.n) })),
+      .map((x) => ({ name: x.name, accuracy: Math.round(gameAccuracy(x.p.sum / x.p.n)) })),
     perGame: { blunder: r1(blunder / n), mistake: r1(mistake / n) },
     motifs: [...motif.entries()]
       .map(([kind, e]) => ({ kind, count: e.count, games: e.games.size }))
@@ -253,7 +254,7 @@ export function factLines(f: CoachFacts): string[] {
   if (f.phases.length >= 2) {
     const xếp = [...f.phases].sort((a, b) => b.accuracy - a.accuracy);
     const [tốt, kém] = [xếp[0], xếp[xếp.length - 1]];
-    if (tốt.accuracy - kém.accuracy >= 5) {
+    if (tốt.accuracy - kém.accuracy >= 10) {
       lines.push(`Chơi chắc nhất ở ${tốt.name} (${tốt.accuracy}%), yếu nhất ở ${kém.name} (${kém.accuracy}%).`);
     }
   }

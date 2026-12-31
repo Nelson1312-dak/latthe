@@ -66,7 +66,7 @@ async function xemLạiVánDài() {
   p.on('pageerror', (e) => lỗiJS.push(`ván dài: ${e.message.slice(0, 140)}`));
   await p.goto(`${GỐC}/#/xem-lai`, { waitUntil: 'networkidle' });
   await p.locator('[name=pgn]').fill('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Nc3 Nxe4 8. O-O Nxc3 9. bxc3 Bxc3 10. Qb3 Bxa1 11. Bxf7+ Kf8 12. Bg5 Ne7 13. Ne5 Bxd4 14. Bg6 d5 15. Qf3+ Bf5 16. Bxf5 Bxe5 17. Be6+ Bf6 18. Bxf6 gxf6');
-  await p.locator('.rv-focus > p').first().waitFor({ timeout: 60000 });
+  await p.locator('.rv-focus .rv-move').first().waitFor({ timeout: 60000 });
   // Sổ nước dài không được kéo cả trang dài theo (chữ ẩn từng thoát khung cuộn), trên máy tính lẫn điện thoại
   const dư = async () => p.evaluate(() => Math.round(document.documentElement.scrollHeight - Math.max(innerHeight, document.querySelector('.app').getBoundingClientRect().bottom + scrollY)));
   const dưMáy = await dư();
@@ -76,6 +76,43 @@ async function xemLạiVánDài() {
   await p.setViewportSize({ width: 1366, height: 768 });
   await p.waitForTimeout(400);
   ghi('xem lại ván dài: cuối trang không có khoảng trống thừa', dưMáy <= 2 && dưĐiệnThoại <= 2, `máy tính ${dưMáy}px, điện thoại ${dưĐiệnThoại}px`);
+  // Nước nào cũng có diễn giải; nước hỏng có gợi ý, bấm gợi ý thì mũi tên trên bàn chỉ đúng nước đó
+  const thẻNước = await p.evaluate(async () => {
+    const trống = [];
+    let hai = 0;
+    for (let i = 1; i <= 36; i++) {
+      document.querySelector(`.move[data-ply="${i}"]`).click();
+      if ((document.querySelector('.rv-card .rv-why')?.textContent ?? '').length < 8) trống.push(i);
+      if (/bị chiếu hết/.test(document.querySelector('.rv-opt:nth-of-type(n+2)')?.textContent ?? '') && !/bị chiếu hết/.test(document.querySelector('.rv-opt').textContent)) trống.push(`${i}: khuyên nước bị chiếu hết`);
+      if (!hai && document.querySelectorAll('[data-best]').length > 1) hai = i;
+    }
+    document.querySelector(`.move[data-ply="${hai}"]`).click();
+    const tên = () => document.querySelector('.game-board svg.board').innerHTML;
+    const trước = tên();
+    const kia = [...document.querySelectorAll('[data-best]')].find((e) => e.getAttribute('aria-pressed') !== 'true');
+    kia.click();
+    return { trống, hai, đổi: trước !== tên(), chọn: document.querySelector(`[data-best="${kia.dataset.best}"]`).getAttribute('aria-pressed'), tô: document.querySelectorAll('.rv-card mark').length };
+  });
+  ghi('xem lại ván: nước nào cũng có diễn giải, bấm nước gợi ý thì bàn cờ chỉ nước đó', !thẻNước.trống.length && thẻNước.hai > 0 && thẻNước.đổi && thẻNước.chọn === 'true', JSON.stringify(thẻNước));
+  // Điện thoại: nút đủ to, ghi chú không gãy dòng, và bấm nước gợi ý thì bàn cờ (mũi tên) vẫn còn trong màn
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.waitForTimeout(300);
+  // Cuộn vừa đủ để thấy hết danh sách, như ngón tay người dùng (thanh mục ở đáy cao 68px)
+  await p.evaluate(() => scrollTo(0, scrollY + document.querySelector('.rv-best').getBoundingClientRect().bottom - (innerHeight - 72)));
+  await p.locator('.rv-opt').last().click();
+  await p.waitForTimeout(300);
+  const dt = await p.evaluate(() => {
+    const bàn = document.querySelector('.game-board svg.board').getBoundingClientRect();
+    const đầu = document.querySelector('header, .topbar')?.getBoundingClientRect().bottom ?? 0;
+    return {
+      thấyBàn: Math.round((100 * (bàn.bottom - Math.max(bàn.top, đầu, 0))) / bàn.height),
+      thấp: [...document.querySelectorAll('.rv-chip, .rv-opt')].filter((e) => e.getBoundingClientRect().height < 43.5).length,
+      gãy: [...document.querySelectorAll('.rv-opt .rv-note')].filter((e) => e.getBoundingClientRect().height > 24).length,
+    };
+  });
+  ghi('điện thoại, xem lại ván: bấm nước gợi ý mà vẫn thấy bàn cờ, nút đủ to', dt.thấyBàn >= 60 && !dt.thấp && !dt.gãy, JSON.stringify(dt));
+  await p.setViewportSize({ width: 1366, height: 768 });
+  await p.waitForTimeout(400);
   // Bấm bằng chuột ở đúng toạ độ: locator.click() tự cuộn cột trước khi bấm, người dùng thì không
   const bấm = async (tên) => {
     const h = await p.locator(`button[title="${tên}"]`).boundingBox();
@@ -84,7 +121,7 @@ async function xemLạiVánDài() {
   await bấm('Tới nước mới nhất');
   for (let i = 0; i < 6; i++) await bấm('Lùi một nước');
   const nước = await p.locator('.move.is-current').getAttribute('data-ply');
-  const thẻ = await p.evaluate(() => document.querySelector('.rv-focus > p').getBoundingClientRect().top - document.querySelector('.game-side').getBoundingClientRect().top);
+  const thẻ = await p.evaluate(() => document.querySelector('.rv-focus .rv-move').getBoundingClientRect().top - document.querySelector('.game-side').getBoundingClientRect().top);
   await p.locator('.game-side').evaluate((e) => (e.scrollTop = 9999));
   await p.locator('.move[data-ply="20"]').click();
   for (let i = 0; i < 10; i++) await bấm('Tiến một nước');

@@ -2,7 +2,7 @@
 // kết quả không phụ thuộc vào Stockfish bản nào.
 import { describe, expect, it, vi } from 'vitest';
 import { Chess } from 'chess.js';
-import { repairMateEnd, reviewGame, ReviewCancelled, mistakesOf, type Analyser } from '../src/analysis/review.ts';
+import { upgradeReview, reviewGame, ReviewCancelled, mistakesOf, type Analyser } from '../src/analysis/review.ts';
 import type { Score } from '../shared/winrate.ts';
 
 /** PGN từ một dãy nước SAN. */
@@ -109,6 +109,36 @@ describe('reviewGame', () => {
   });
 });
 
+describe('ba nước tốt nhất của từng nước', () => {
+  const engine = (lines: { uci: string; score: Score }[], sau: Score): Analyser => {
+    let i = 0;
+    return { analyse: async () => ({ lines: i++ === 0 ? lines : [{ uci: 'h7h5', score: sau }] }) };
+  };
+
+  it('không nước nào hiện hai lần, và xếp từ tốt xuống kém', async () => {
+    const lines = [
+      { uci: 'e2e4', score: { cp: 30 } },
+      { uci: 'a2a3', score: { cp: -20 } },
+      { uci: 'd2d4', score: { cp: 25 } },
+      { uci: 'e2e4', score: { cp: 10 } },
+    ];
+    const r = await reviewGame(pgnOf('a4'), engine(lines, { cp: 0 }));
+    expect(r.moves[0].best.map((b) => b.san)).toEqual(['e4', 'd4', 'a3']);
+  });
+
+  it('nước đã đi nằm trong gợi ý thì xếp loại theo lần đo nhẹ tội hơn', async () => {
+    const lines = [
+      { uci: 'e2e4', score: { cp: 30 } },
+      { uci: 'a2a4', score: { cp: 10 } },
+    ];
+    // Đo ở thế sau thì mất hơn 5%, đo ở thế trước thì gần như không mất
+    const r = await reviewGame(pgnOf('a4'), engine(lines, { cp: -40 }));
+    expect(r.moves[0].cls).toBe('good');
+    const lạ = await reviewGame(pgnOf('h4'), engine(lines, { cp: -40 }));
+    expect(lạ.moves[0].cls).toBe('inaccuracy');
+  });
+});
+
 describe('mistakesOf', () => {
   it('chỉ lấy nước đáng đem ra ôn lại', async () => {
     const pgn = pgnOf('a4', 'h5', 'Ra3', 'Rh6');
@@ -135,7 +165,14 @@ describe('nước chiếu hết', () => {
   it('bản chấm cũ đã lưu sai thì chữa lại lúc đọc', async () => {
     const đúng = await reviewGame(pgn, engine);
     const cũ = { ...đúng, moves: đúng.moves.map((m, i) => (i === 6 ? { ...m, scoreAfter: { cp: 0 }, accuracy: 8.5 } : m)), accuracy: { w: 1, b: đúng.accuracy.b } };
-    expect(repairMateEnd(cũ)).toEqual(đúng);
-    expect(repairMateEnd(đúng)).toBe(đúng);
+    expect(upgradeReview(cũ)).toEqual(đúng);
+    expect(upgradeReview(đúng)).toBe(đúng);
+  });
+
+  it('bản chấm cũ gắn "Sai nghiêm trọng" theo ngưỡng 15% thì hạ xuống "Sai", nước hỏng thật giữ nguyên', async () => {
+    const r = await reviewGame(pgnOf('a4', 'h5', 'Ra3'), fakeEngine([{ cp: 0 }, { cp: 0 }, { cp: 0 }, { cp: -190 }]));
+    const cũ = (cp: number) => ({ ...r, moves: r.moves.map((m, i) => (i === 2 ? { ...m, cls: 'blunder' as const, scoreAfter: { cp } } : m)) });
+    expect(upgradeReview(cũ(-190)).moves[2].cls).toBe('mistake');
+    expect(upgradeReview(cũ(-500)).moves[2].cls).toBe('blunder');
   });
 });

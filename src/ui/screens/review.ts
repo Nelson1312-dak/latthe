@@ -8,7 +8,8 @@
 import { boardSvg } from '../../board/Board.ts';
 import { END_TEXT, Game, outcomeText, type EndReason, type Outcome, type Side } from '../../../shared/chess.ts';
 import { material, type Square } from '../../../shared/fen.ts';
-import { repairMateEnd, reviewGame, ReviewCancelled, type ReviewResult } from '../../analysis/review.ts';
+import { gameAccuracy } from '../../../shared/winrate.ts';
+import { upgradeReview, reviewGame, ReviewCancelled, type ReviewResult } from '../../analysis/review.ts';
 import { cachedAnalyser, REVIEW_PV } from '../../analysis/precompute.ts';
 import { readGame, type ImportedGame } from '../../analysis/pgnImport.ts';
 import { loadOpenings } from '../../analysis/openings.ts';
@@ -150,7 +151,7 @@ function pickScreen(): string {
       ${sideGlyph(g.playerSide)}
       <span class="log-name">${who}</span>
       <span class="log-result result-${win}">${text} · ${END_TEXT[g.reason as EndReason] ?? g.reason}</span>
-      ${g.accuracy != null ? `<span class="log-acc mono" title="Độ chính xác">${g.accuracy.toFixed(1)}</span>` : '<span class="log-acc"></span>'}
+      ${g.accuracy != null ? `<span class="log-acc mono" title="Độ chính xác">${gameAccuracy(g.accuracy).toFixed(1)}</span>` : '<span class="log-acc"></span>'}
       <span class="log-when">${g.moveCount} nước · ${when(g.createdAt)}</span>
     </button>`;
   };
@@ -504,7 +505,7 @@ export function openGame(id: number, rerender: () => void, ply?: number): void {
     state.result = resultFor({ winner: g.winner, reason: g.reason as EndReason }, state.playerSide);
     if (data.review) {
       // Đã chấm rồi thì mở ra ngay, không chấm lại
-      state.review = data.review && repairMateEnd(data.review);
+      state.review = data.review && upgradeReview(data.review);
       state.ply = ply && ply <= data.review.moves.length ? ply : firstPly(data.review, state.view);
       state.phase = 'done';
       void loadOpenings().then(rerender);
@@ -609,6 +610,6 @@ export function openReviewResult(o: {
   state.title = title;
   state.result = rest.join(' · ');
   state.opponent = o.opponent;
-  state.review = repairMateEnd(o.result);
+  state.review = upgradeReview(o.result);
   state.ply = o.ply ?? firstPly(o.result, o.playerSide);
 }

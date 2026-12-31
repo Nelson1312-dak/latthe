@@ -3,7 +3,7 @@
 // xong, ván online người chơi không mở lại), rồi tính tóm tắt lỗi từng ván
 // (bảng game_insights) cho Huấn luyện viên (AI) đọc.
 //
-// Cùng thông số với trình duyệt (300ms/thế cờ, 2 dòng) nên kết quả như nhau.
+// Cùng thông số với trình duyệt (300ms/thế cờ, 3 dòng) nên kết quả như nhau.
 // Mỗi lần một ván, nghỉ giữa các ván; engine riêng, không làm bot đứng chờ.
 
 import { readFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ import { getReview, makeCards, saveReview, type StoredReview } from './reviews.t
 import { all, one, type Db } from './db.ts';
 
 const MS = 300;
-const PV = 2;
+const PV = 3;
 /** Ván vừa xong chưa tới ngần này thì để trình duyệt chấm (nó đã chấm ngầm gần xong). */
 const NHƯỜNG_TRÌNH_DUYỆT_MS = 3 * 60_000;
 /** Nghỉ giữa hai lần làm việc. */
