@@ -22,6 +22,8 @@ export const CLIENT_EVENTS = [
   'guide_page', // trang đọc công khai: luật cờ, khai cuộc, bẫy, tàn cuộc, trang giới thiệu
   'puzzle_page', // trang bài tập công khai /bai-tap-co-vua/...
   'class_sample', // mở lớp mẫu (link gửi thầy cô, hoặc nút Xem lớp mẫu)
+  'outside_load', // bấm Lấy ván theo tên chess.com, Lichess (chỉ đếm lượt, không biết tên)
+  'drill_start', // bấm Luyện nước sai ở bảng chấm
 ] as const;
 
 /** Việc server tự đếm. */
@@ -65,6 +67,8 @@ export interface DayRow {
   signup: number;
   login: number;
   class_sample: number;
+  outside_load: number;
+  drill_start: number;
   class_new: number;
   class_task: number;
   class_join: number;
@@ -113,6 +117,8 @@ const EMPTY = (day: string): DayRow => ({
   guide_page: 0,
   puzzle_page: 0,
   class_sample: 0,
+  outside_load: 0,
+  drill_start: 0,
   class_new: 0,
   class_task: 0,
   class_join: 0,

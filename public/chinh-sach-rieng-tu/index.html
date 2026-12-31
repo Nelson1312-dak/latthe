@@ -33,7 +33,7 @@
 <main>
   <a class="home" href="/">← Về Lật Cờ</a>
   <h1>Chính sách quyền riêng tư</h1>
-  <p class="meta">Áp dụng cho trang <b>latbai.vn</b> (Lật Cờ). Cập nhật ngày 20/11/2026 (ghi rõ việc lưu những ngày bạn mở app, thư viện đăng nhập của Google, những gì còn lại sau khi xoá tài khoản).</p>
+  <p class="meta">Áp dụng cho trang <b>latbai.vn</b> (Lật Cờ). Cập nhật ngày 31/12/2026 (thêm việc lấy ván theo tên từ chess.com, Lichess).</p>
 
   <p class="box">Ngắn gọn: Lật Cờ <b>không lưu email</b>, không bán hay chia sẻ dữ liệu cho ai,
   không chạy quảng cáo, không gắn công cụ theo dõi — chỉ đếm số lượt theo ngày, không biết ai là ai. Chơi với máy và giải bài tập không cần
@@ -70,11 +70,14 @@
   của bạn (<code>localStorage</code>); ván đánh xong thì bản đánh dở được xoá. Ván bạn dán vào ở tab Chấm ván được chấm
   ngay trong trình duyệt, không gửi lên máy chủ và không được lưu; trình duyệt chỉ nhớ tên người chơi bạn chọn xem
   gần nhất, để lần sau mở sẵn đúng bên.</p>
+  <p><b>Lấy ván theo tên.</b> Khi bạn gõ tên của mình trên chess.com hoặc Lichess ở tab Chấm ván, trình duyệt của bạn hỏi
+  thẳng trang đó để lấy danh sách ván công khai. Tên và ván không đi qua máy chủ của Lật Cờ và không được lưu ở đó. Tên bạn
+  gõ được nhớ trong trình duyệt để lần sau mở tab là có ván ngay; bấm "Đổi người chơi" rồi "Quên tên" là xoá.</p>
 
   <h2>2b. Đếm lượt ẩn danh và ván chia sẻ</h2>
   <ul>
     <li><b>Đếm lượt:</b> để biết trang có ai dùng không, app đếm <b>số lượt theo ngày</b> — vào trang, bắt đầu
-      ván, chơi xong ván, mở bảng chấm, tìm trận, xem trang bài học, bài tập, hướng dẫn, mở lớp mẫu,
+      ván, chơi xong ván, mở bảng chấm, lấy ván theo tên, luyện nước sai, tìm trận, xem trang bài học, bài tập, hướng dẫn, mở lớp mẫu,
       tạo lớp, giao bài, vào lớp, làm bài của lớp. Chỉ là con số, không kèm IP, không cookie, không định danh ai,
       không biết lượt nào là của bạn. Không dùng công cụ thống kê hay quảng cáo của bên thứ ba.</li>
     <li><b>Đang mở trang:</b> khi trang đang mở, trình duyệt gửi một mã ngẫu nhiên (tạo mới mỗi lần mở trang,
@@ -102,8 +105,10 @@
       theo chính sách của họ. App không gửi thêm dữ liệu nào cho họ.</li>
     <li>Nút <b>Đăng nhập bằng Google</b> cần một thư viện của Google, tải từ máy chủ Google, nên chỉ tải khi trang đang có nút
       đăng nhập (màn Đăng nhập, hộp mời đăng nhập). Lúc đó Google nhận được yêu cầu từ trình duyệt của bạn theo
-      chính sách của Google. Mọi màn khác không tải gì từ Google hay bên thứ ba nào; phông chữ và engine cờ đều ở
-      chính latbai.vn.</li>
+      chính sách của Google.</li>
+    <li><b>chess.com và Lichess</b> chỉ được hỏi khi bạn đã gõ tên ở tab Chấm ván. Như khi bạn tự mở trang của họ, họ thấy
+      địa chỉ IP của bạn, tên được hỏi và việc yêu cầu đến từ latbai.vn, theo chính sách của họ.</li>
+    <li>Ngoài hai trường hợp trên, app không tải gì từ bên thứ ba nào; phông chữ và engine cờ đều ở chính latbai.vn.</li>
     <li>Không bán, không cho thuê, không chia sẻ dữ liệu với bên nào khác. Không dùng dữ liệu để quảng cáo.</li>
   </ul>
 

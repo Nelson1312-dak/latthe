@@ -23,6 +23,7 @@ import { whyText } from '../../shared/advisor/templates.ts';
 import { factsForMove } from '../app/advisor.ts';
 import { swapRoles, thếCờ } from '../analysis/words.ts';
 import { highlight, moveReason } from '../analysis/explain.ts';
+import { drillItems } from '../analysis/drill.ts';
 import { classBadge, esc, figurine, moveText, notice } from './components/index.ts';
 import { icon } from './icons.ts';
 import type { ShareState } from '../app/share.ts';
@@ -107,7 +108,7 @@ const SEVERITY: Record<MoveClass, number> = { miss: 4, blunder: 4, mistake: 3, i
 /** Tối đa ngần này khoảnh khắc: nhiều hơn là thành đọc lại cả ván. */
 const MAX_MOMENTS = 5;
 
-const moveNo = (m: ReviewedMove) => `${Math.ceil(m.ply / 2)}.${m.side === 'b' ? '..' : ''}`;
+export const moveNo = (m: ReviewedMove) => `${Math.ceil(m.ply / 2)}.${m.side === 'b' ? '..' : ''}`;
 
 /** Những nước đáng xem lại nhất của bạn (hai người một máy: của cả hai), theo thứ tự ván. */
 export function momentsOf(r: ReviewResult, me: Side | null): ReviewedMove[] {
@@ -182,6 +183,8 @@ export interface PanelView {
   share?: ShareState | null;
   /** Tên người chơi khi người xem không phải họ (ván được chia sẻ); thay cho chữ "bạn". */
   meName?: string;
+  /** Không có nút luyện nước sai (ván của người khác, mở từ link chia sẻ). */
+  noDrill?: boolean;
   /** Có dòng dẫn sang Huấn luyện viên (người đã đăng nhập, ván của chính mình). */
   coach?: boolean;
 }
@@ -228,6 +231,17 @@ function bestMoves(m: ReviewedMove, prev?: ReviewedMove): string {
   return `<div class="rv-best" role="group" aria-label="${tên}"><p class="rv-best-head">${tên}</p>${hàng.join('')}</div>`;
 }
 
+/**
+ * Vì sao nước hỏng này hỏng, một câu, cho màn luyện lại (người luyện là "bạn"). Rỗng nếu không nhận
+ * ra điều gì rõ ràng.
+ */
+export function whyBad(m: ReviewedMove, reply?: { uci: string; san: string }): string {
+  const facts = factsForMove(m, reply);
+  if (facts.the.length) return moveText(whyText(facts, { tip: false }));
+  const đáp = reply && m.cls !== 'miss' ? moveReason(m.fenAfter, reply.uci, m) : '';
+  return đáp ? moveText(`Đối thủ có thể đáp ${reply!.san}, ${đáp}.`) : '';
+}
+
 /** Thẻ nước đang xem: xếp loại, vì sao, đối thủ đáp gì, thế cờ đổi ra sao, và các nước nên đi. */
 function focusCard(r: ReviewResult, ply: number, me: Side | null, meName?: string, view: Side | null = me): string {
   const m = ply > 0 ? (r.moves[ply - 1] ?? null) : null;
@@ -265,6 +279,11 @@ function focusCard(r: ReviewResult, ply: number, me: Side | null, meName?: strin
 /** Bên đang xem của từng bảng chấm hiện ngay sau ván (màn Chấm ván tự giữ lấy). */
 const viewOf = new WeakMap<ReviewResult, Side | null>();
 let đangHiện: ReviewResult | null = null;
+let bênĐangHiện: Side | null = null;
+
+/** Bảng chấm đang ở trên màn và bên đang xem, để nút "Luyện nước sai" biết luyện ván nào. */
+export const shownReview = (): { result: ReviewResult; view: Side | null } | null =>
+  đangHiện && { result: đangHiện, view: bênĐangHiện };
 
 export function pickReviewView(view: Side | null): void {
   if (đangHiện) viewOf.set(đangHiện, view);
@@ -291,6 +310,8 @@ export function reviewPanel(r: ReviewResult, v: PanelView): string {
   const me = v.me;
   const view = v.view !== undefined ? v.view : viewOf.has(r) ? viewOf.get(r)! : me;
   đangHiện = r;
+  bênĐangHiện = view;
+  const luyện = v.noDrill ? 0 : drillItems(r, view).length;
   // Số to là của bên đang xem; xem cả hai thì của mình, không có mình thì của Trắng
   const chính: Side = view ?? me ?? 'w';
   const phụ: Side = chính === 'w' ? 'b' : 'w';
@@ -337,6 +358,7 @@ export function reviewPanel(r: ReviewResult, v: PanelView): string {
       }
       ${focusCard(r, v.ply, me, v.meName?.replace(/[<>&"]/g, ''), view)}
     </div>
+    ${luyện ? `<button class="btn btn-primary rv-drill" type="button" data-drill><span>Luyện ${luyện} nước sai</span></button>` : ''}
     <div class="rv-acc${ngang ? ' is-even' : ''}">
       <div class="rv-acc-main"><b class="mono">${gameAccuracy(r.accuracy[chính]).toFixed(1)}</b><span>độ chính xác của ${tên(chính)}</span></div>
       <div class="rv-acc-opp"><b class="mono">${gameAccuracy(r.accuracy[phụ]).toFixed(1)}</b><span>${hoa(tên(phụ))}</span></div>

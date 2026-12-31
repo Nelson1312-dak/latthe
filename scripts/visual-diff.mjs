@@ -14,6 +14,7 @@
 import { chromium } from 'playwright';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { BƯỚC, giảTrangNgoài } from './mock-outside.mjs';
 
 const UPDATE = process.argv.includes('--update');
 const STRICT = process.argv.includes('--strict');
@@ -36,6 +37,8 @@ const VÁN_MẪU = [
   ['cham-tot', 19],
   ['cham-hong', 20],
 ];
+/** Màn phải bấm mới tới (scripts/mock-outside.mjs). Bảng chấm và màn kết quả không chụp: số engine chấm mỗi lần lệch một chút. */
+const CHỤP_BƯỚC = ['danh-sach', 'luyen', 'luyen-hong'];
 const CỠ = [
   ['dt', 390, 844],
   ['mt', 1440, 900],
@@ -130,8 +133,12 @@ try {
     });
     const page = await ctx.newPage();
     await page.route('**/api/share/vanmau01', (r) => r.fulfill({ contentType: 'application/json', body: readFileSync('design/van-mau.json', 'utf8') }));
-    for (const [tên, route, thêm] of [...MÀN, ...VÁN_MẪU.map(([t, ply]) => [t, null, ply])]) {
-      await page.goto(route === null ? `${base}/van/vanmau01` : `${base}/#/${route}`, { waitUntil: 'networkidle' });
+    await giảTrangNgoài(page);
+    for (const [tên, route, thêm] of [...MÀN, ...VÁN_MẪU.map(([t, ply]) => [t, null, ply]), ...BƯỚC.slice(0, 5)]) {
+      if (typeof route === 'function') {
+        await route(page, base);
+        if (!CHỤP_BƯỚC.includes(tên)) continue;
+      } else await page.goto(route === null ? `${base}/van/vanmau01` : `${base}/#/${route}`, { waitUntil: 'networkidle' });
       await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}' });
       await page.waitForFunction(() => !!document.querySelector('#piece-sprite svg'));
       if (thêm === 'settings') {

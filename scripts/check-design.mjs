@@ -5,6 +5,7 @@
 import { chromium } from 'playwright';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { BƯỚC, giảTrangNgoài } from './mock-outside.mjs';
 
 const BASE = process.env.BASE ?? 'http://localhost:5173';
 const ROUTES = ['', 'choi', 'choi-may', 'xem-lai', 'on-tap', 'hoc', 'lop', 'lop?id=mau', 'lop?id=mau&hs=3', 'vao-lop', 'ban', 'tai-khoan', 'thiet-ke'];
@@ -87,9 +88,12 @@ for (const theme of ['dark', 'light']) {
   });
   page.on('pageerror', (e) => fail(`console/${theme}`, e.message));
 
-  for (const route of ROUTES) {
+  await giảTrangNgoài(page);
+  // Sau các địa chỉ là các màn chỉ tới được bằng cách bấm: ván chess.com, bảng chấm, luyện nước sai
+  for (const [route, tới] of [...ROUTES.map((r) => [r]), ...BƯỚC]) {
     const where = `${theme} /#/${route || 'sanh'}`;
-    await page.goto(`${BASE}/#/${route}`, { waitUntil: 'networkidle' });
+    if (tới) await tới(page, BASE);
+    else await page.goto(`${BASE}/#/${route}`, { waitUntil: 'networkidle' });
     await page.waitForFunction(() => !!document.querySelector('#piece-sprite svg'));
 
     // Tương phản chữ so với nền (ngưỡng 4.5:1)
@@ -206,6 +210,28 @@ for (const theme of ['dark', 'light']) {
     );
     for (const s of [...new Set(small)]) fail(where, `vùng bấm trên điện thoại chỉ ${s}`);
 
+    // Màn luyện, bảng chấm trên ba cỡ điện thoại: không tràn, lời giải thích không nằm sau hàng nút ghim,
+    // nút luyện nằm trong màn đầu
+    if (tới) {
+      for (const [w, h] of [[390, 844], [390, 705], [360, 640]]) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.waitForTimeout(400); // bàn cờ đo lại cỡ sau khi cửa sổ đổi
+        const lỗi = await page.evaluate((h) => {
+          scrollTo(0, 0);
+          const hộp = (s) => [...document.querySelectorAll(s)].at(-1)?.getBoundingClientRect();
+          const out = [];
+          const tràn = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+          if (tràn > 1) out.push(`tràn ngang ${tràn}px`);
+          const [chữ, nút] = [hộp('.drill-words p'), hộp('.puzzle-bar')];
+          if (chữ && nút && chữ.bottom > nút.top + 1) out.push(`lời giải thích bị hàng nút che ${Math.round(chữ.bottom - nút.top)}px`);
+          const [luyện, nav] = [hộp('.rv-drill'), hộp('.nav')];
+          if (h > 640 && luyện && luyện.bottom > nav.top) out.push(`nút Luyện nước sai thấp hơn màn đầu ${Math.round(luyện.bottom - nav.top)}px`);
+          return out;
+        }, h);
+        for (const l of lỗi) fail(`${where} ${w}x${h}`, l);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
     // Trang không được tràn ngang
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (overflow > 1) fail(where, `tràn ngang ${overflow}px ở cỡ điện thoại`);

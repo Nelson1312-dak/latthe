@@ -29,6 +29,8 @@ interface DayRow {
   signup: number;
   login: number;
   class_sample: number;
+  outside_load: number;
+  drill_start: number;
   class_new: number;
   class_task: number;
   class_join: number;
@@ -246,6 +248,8 @@ function featureBlock(last7: DayRow[]): string {
     <div class="stat-tiles">
       ${tile(sum(last7, 'assist_hold'), 'Trợ lý dừng máy', `${sum(last7, 'assist_guide')} lần mở hướng dẫn`)}
       ${tile(sum(last7, 'coach_open'), 'Mở Huấn luyện viên', 'lượt mở tab')}
+      ${tile(sum(last7, 'outside_load'), 'Lấy ván theo tên', 'từ chess.com, Lichess')}
+      ${tile(sum(last7, 'drill_start'), 'Luyện nước sai', 'từ bảng chấm')}
       ${tile(
         sum(last7, 'lesson_page') + sum(last7, 'puzzle_page') + sum(last7, 'guide_page'),
         'Xem trang đọc',

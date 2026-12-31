@@ -33,8 +33,9 @@ import { homeSide, mountHome, resetHome } from './ui/screens/home.ts';
 import { handlePlayClick, mountPlay, play, playBar, setBotLevel } from './ui/screens/play.ts';
 import { playBot } from './ui/screens/play-bot.ts';
 import type { Side } from '../shared/chess.ts';
-import { focusReviewView, pickBestMove, pickReviewView } from './ui/report.ts';
+import { focusReviewView, pickBestMove, pickReviewView, shownReview } from './ui/report.ts';
 import { enterReview, handleReviewClick, handleReviewInput, handleReviewPaste, handleReviewSubmit, mountReview, review } from './ui/screens/review.ts';
+import { drill, handleDrillClick, hasDrill, mountDrill, startDrill } from './ui/screens/drill.ts';
 import { handleTrainClick, mountTrain, startDaily, startLesson, startPuzzleId, syncClassRun, train } from './ui/screens/train.ts';
 import { handleLearnClick, learn, mountLearn, resetLearn } from './ui/screens/learn.ts';
 import { handleOnlineClick, hasLiveGame, leaveOnline, markOnlineEndSeen, miniOnline, mountOnline, online, onlineBar } from './ui/screens/online.ts';
@@ -78,6 +79,8 @@ const SCREENS: Record<string, Screen> = {
   choi: { title: 'Chơi', render: () => (onlineView() ? online() : play(homeSide())) },
   'choi-may': { title: 'Chơi với máy', render: playBot },
   'xem-lai': { title: 'Chấm ván', render: review },
+  // Luyện lại nước sai của ván vừa chấm; không có trên thanh điều hướng, vào từ bảng chấm
+  luyen: { title: 'Luyện nước sai', render: drill },
   'on-tap': { title: 'Ôn tập', render: train },
   hoc: { title: 'Học', render: learn },
   lop: { title: 'Lớp học cờ', render: classroom },
@@ -127,7 +130,7 @@ function topLink(route: string, label: string, name: IconName, current: string):
 const tabOf = (r: string) => {
   const q = routeQuery();
   const bàiCủaLớp = r === 'on-tap' && (q.has('lop') || q.has('chua'));
-  return r === '' ? 'choi' : r === 'lop' || r === 'vao-lop' || bàiCủaLớp ? 'hoc' : r;
+  return r === '' ? 'choi' : r === 'luyen' ? 'xem-lai' : r === 'lop' || r === 'vao-lop' || bàiCủaLớp ? 'hoc' : r;
 };
 
 /** Header chung: tên app bên trái, điều hướng ở giữa, tài khoản bên phải. */
@@ -501,11 +504,20 @@ function render(): void {
     }
   }
 
+  // Tải lại trang giữa lúc luyện nước sai: ván đang luyện chỉ nằm trong trang, không còn nữa
+  if (routeName() === 'luyen' && !hasDrill()) {
+    location.replace('#/xem-lai');
+    return;
+  }
+
   // Đang dở một ván online thì tab Chơi luôn hiện ván đó
   if (live.state && !live.state.over) setPlayMode('online');
   const r = route();
-  if (mànTrước !== null && PLAY_ROUTES.includes(mànTrước) && !PLAY_ROUTES.includes(r)) leaveOnline();
-  mànTrước = r;
+  // Luyện nước sai là đi ra từ bảng chấm rồi quay lại: ván online vừa xong phải còn nguyên đó
+  if (r !== 'luyen') {
+    if (mànTrước !== null && PLAY_ROUTES.includes(mànTrước) && !PLAY_ROUTES.includes(r)) leaveOnline();
+    mànTrước = r;
+  }
   if (r !== 'vao-lop') leaveStudentScreen();
   if (r !== 'lop') leaveClassroom();
   const screen = SCREENS[r];
@@ -519,7 +531,7 @@ function render(): void {
   const nướcCũ = app.dataset.route === r ? (app.querySelector<HTMLElement>('.move-list .move.is-current')?.dataset.ply ?? null) : null;
   // Bấm "Tiếp" (khoảnh khắc sau) bằng bàn phím: vẽ lại thay nút mới, giữ tiêu điểm ở đó
   const đangỞTiếp = document.activeElement?.classList.contains('rv-next') ?? false;
-  if (r === 'xem-lai') enterReview(app.dataset.route !== r);
+  if (r === 'xem-lai') enterReview(app.dataset.route !== r && app.dataset.route !== 'luyen');
   app.innerHTML =
     siteHeader(r) +
     `<main>${away ? miniAway() : screen.render()}${siteFooter()}</main>` +
@@ -544,6 +556,7 @@ function render(): void {
     app.querySelector<HTMLElement>('.rv-next, .rv-chip.is-current')?.focus({ preventScroll: true });
   }
   if (r === 'xem-lai') mountReview(render);
+  if (r === 'luyen') mountDrill(render);
   if (r === 'on-tap') mountTrain(render);
   if (r === 'tai-khoan') mountAccount(render);
   if (r === 'thong-ke') mountStats(render);
@@ -759,6 +772,14 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  // Bảng chấm nào cũng có nút này: tab Chấm ván, tab Chơi sau ván, ván online
+  if (el.closest('[data-drill]')) {
+    const xem = shownReview();
+    if (xem && startDrill(xem.result, xem.view, location.hash || '#/choi')) location.hash = '#/luyen';
+    return;
+  }
+  if (route() === 'luyen' && handleDrillClick(el, render)) return;
+
   // Màn chơi và màn xem lại tự lo các nút của chúng
   if ((route() === 'xem-lai' || sharedIdFromPath()) && handleReviewClick(el, render)) return;
   // Đổi bên đang xem ở bảng chấm hiện ngay sau ván (tab Chơi, ván online)
@@ -886,7 +907,7 @@ document.addEventListener('paste', (e) => {
 
 document.addEventListener('submit', (e) => {
   const f = e.target as HTMLFormElement;
-  if (f.matches('[data-pgn-form]')) {
+  if (f.matches('[data-pgn-form], [data-out-form]')) {
     e.preventDefault();
     handleReviewSubmit(f, render);
     return;
@@ -977,6 +998,6 @@ if (!IS_MINI) {
     // Học sinh làm bài của lớp: cả lớp mở cùng lúc, 45 giây báo một lần thì hết hạn mức ngrok
     if (r === 'vao-lop' || (r === 'on-tap' && routeQuery().has('lop'))) return null;
     if (r === '' || r === 'choi') return onlineView() || playMode() === 'online' ? 'online' : 'choi';
-    return r;
+    return r === 'luyen' ? 'xem-lai' : r;
   });
 }

@@ -190,8 +190,8 @@ Máy tính bảng (768–1100px): như desktop nhưng các mục trên header ch
   chưa đăng nhập thì nút Google nằm ngay đó. Ghép được là bàn cờ thành ván online.
   Đang dở ván online thì tab Chơi luôn hiện ván đó.
 - **Chấm ván** (`#/xem-lai`) là tab thứ hai, cạnh Chơi (người dùng yêu cầu 31/12/2026; trước đó nó
-  nằm khuất trong Hồ sơ). Trên cùng là ô dán ván từ chess.com, Lichess; dưới là ván đã chơi trên
-  Lật Cờ. Ván vừa đánh xong vẫn chấm ngay tại bàn cờ, không bắt sang tab này.
+  nằm khuất trong Hồ sơ). Trên cùng là ô gõ tên chess.com, Lichess và các ván gần đây của tên đó; rồi tới ô
+  dán ván; cuối là ván đã chơi trên Lật Cờ. Ván vừa đánh xong vẫn chấm ngay tại bàn cờ, không bắt sang tab này.
 - Điện thoại: thanh dưới đúng năm mục, tài khoản nằm trên header (biểu tượng kèm chữ).
 - **Đấu** không còn là tab; link cũ `#/ban` tự chuyển về Chơi, chế độ Với người.
 
@@ -304,10 +304,10 @@ Dùng ký hiệu chú giải cờ chuẩn, hiển thị thành huy hiệu tròn 
 |---|---|---|---|
 | Sách (nước khai cuộc lý thuyết) | icon sách (tự vẽ) | `#A38B6D` | Có trong dữ liệu khai cuộc |
 | Tốt nhất | `★` | `#5FA36A` | Trùng nước tốt nhất của engine |
-| Tốt | `✓` | `#8FB07A` | Mất cơ hội thắng < 0,1 |
-| Thiếu chính xác | `?!` | `#E3B53B` | ≥ 0,1 |
-| Sai | `?` | `#E2873A` | ≥ 0,2 |
-| Sai nghiêm trọng | `??` | `#D2493E` | ≥ 0,3 |
+| Tốt | `✓` | `#8FB07A` | Mất dưới 5% cơ hội thắng |
+| Thiếu chính xác | `?!` | `#E3B53B` | từ 5% |
+| Sai | `?` | `#E2873A` | từ 10% |
+| Sai nghiêm trọng | `??` | `#D2493E` | từ 20% |
 | Bỏ lỡ | `✕` | `#C2675E` | Có chiếu hết hoặc thắng quân mà không đi |
 
 Thang màu xanh → vàng → cam → đỏ là quy ước chung; giá trị màu là của riêng app.
@@ -499,6 +499,18 @@ lần sau tự mở đúng bên của tên đã chọn (nhớ trong localStorage
 từ bất cứ thứ gì được dán (PGN, danh sách nước kèm giờ, lẫn lời nhắn, chép theo cột, sai thứ tự). Hỏng
 giữa chừng thì chấm phần đọc được và nói hỏng ở nước nào; mất hình quân thì đoán và **nói rõ là đoán**.
 Không bao giờ bắt người dùng tự sửa cho đúng kiểu khi máy đọc được.
+
+**Lấy ván theo tên** (`src/app/outside.ts`, `src/ui/screens/outside.ts`): trình duyệt hỏi thẳng chess.com, Lichess, không
+qua máy chủ. Mỗi dòng một ván: quân mình cầm, đối thủ, **thắng thua của mình**, thể loại, bao lâu trước; chấm rồi thì có thêm
+điểm. Bấm là chấm. Hiện 6 ván, còn lại sau nút "Xem thêm". Biết tên rồi thì ô gõ tên thu lại còn một dòng, nhường chỗ
+cho danh sách; "Đổi người chơi" mở lại ô đó, kèm nút "Quên tên …". Tên chỉ nhớ trong trình duyệt.
+Script kiểm tra luôn dùng dữ liệu giả (`scripts/mock-outside.mjs`), không hỏi hai trang thật.
+
+**Luyện nước sai** (`#/luyen`, `src/ui/screens/drill.ts`): nút chính của bảng chấm khi bên đang xem có nước sai. Đi lại đúng
+thế cờ đó, tối đa 8 nước nặng nhất, theo thứ tự ván. Đi hỏng thì bàn cờ đứng ở thế sau nước đó, mũi tên đỏ chỉ
+đối thủ phạt thế nào, và **không lộ đáp án**. Nước khác đáp án mà không mất gì vẫn là đúng (chấm bằng chính engine). Điện
+thoại: nước đã đi trong ván nằm trên bàn cờ, lời nhận xét sát dưới bàn, hàng nút thay chỗ thanh mục ở đáy. Máy tính:
+cột phải có danh sách các nước sai, nước nào xong thì ghi xong bằng cách nào (không ghi đáp án).
 
 "Bỏ lỡ" chỉ khi bỏ chiếu hết mà **không còn thắng chắc** (cơ hội thắng < 0,9).
 Bỏ chiếu hết mà vẫn hơn cả Hậu chỉ là thắng chậm hơn, không phạt.

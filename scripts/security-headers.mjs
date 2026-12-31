@@ -17,7 +17,8 @@ export function contentSecurityPolicy(upstream = '') {
     // Ảnh đại diện Google; data:/blob: cho ảnh tóm tắt ván tự vẽ
     "img-src 'self' data: blob: https://*.googleusercontent.com",
     "font-src 'self'",
-    `connect-src 'self'${upstream ? ` ${upstream}` : ''} https://accounts.google.com/gsi/`,
+    // api.chess.com, lichess.org: lấy ván theo tên người chơi ở tab Chấm ván (src/app/outside.ts)
+    `connect-src 'self'${upstream ? ` ${upstream}` : ''} https://accounts.google.com/gsi/ https://api.chess.com https://lichess.org`,
     // 'self': bàn cờ nổi (src/app/mini.ts) là cửa sổ nhỏ nhúng chính latbai.vn vào một khung
     "frame-src 'self' https://accounts.google.com/gsi/",
     "worker-src 'self' blob:",

@@ -1871,6 +1871,9 @@ button.top-link {
 .rv-chip .mono {
   color: var(--text-3);
 }
+.rv-chip.is-current .mono {
+  color: var(--text-2);
+}
 .rv-chip:hover {
   border-color: var(--line-strong);
 }
@@ -1913,7 +1916,8 @@ button.top-link {
   display: grid;
   gap: var(--s-2);
 }
-.rv-card mark {
+.rv-card mark,
+.drill-words mark {
   padding: 1px 3px;
   border-radius: 2px;
   background: color-mix(in srgb, var(--hl) 26%, transparent);
@@ -3526,6 +3530,197 @@ a.btn:hover {
 .pgn-form + [role='alert'] + .muted {
   margin: var(--s-3) 0 var(--s-6);
   font-size: var(--fs-sm);
+}
+/* Lấy ván theo tên: chọn trang, tên, nút Lấy ván nằm một hàng; danh sách ván ngay dưới */
+.out-form .seg-item {
+  min-height: 44px;
+}
+.out-form .btn {
+  height: 44px;
+}
+.out-form .link-btn {
+  min-height: 44px;
+}
+@media (max-width: 767px) {
+  .out-form .seg {
+    flex: 1 1 100%;
+    flex-flow: row nowrap;
+  }
+  .out-form .seg-item {
+    flex: 1 1 0;
+    justify-content: center;
+    border-top-width: 1px;
+  }
+  .out-form .seg-item:first-child {
+    border-radius: var(--r-sm) 0 0 var(--r-sm);
+  }
+  .out-form .seg-item:last-child {
+    border-left-width: 0;
+    border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  }
+}
+.out-form [aria-invalid] {
+  border-color: var(--danger);
+}
+.out-form + [role='alert'],
+.out-form + .notice {
+  margin-top: var(--s-3);
+}
+.out-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.out-head p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.out-head b {
+  color: var(--text-1);
+}
+.out-head .link-btn {
+  flex: none;
+}
+.log-elo {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.out-more {
+  margin-top: var(--s-3);
+}
+.log-row .log-result {
+  font-size: var(--fs-sm);
+}
+/* Các cột của mọi dòng thẳng nhau, không mỗi dòng một kiểu theo độ dài chữ */
+@supports (grid-template-columns: subgrid) {
+  @media (min-width: 768px) {
+    .log:has(> .log-row > .log-when) {
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr) auto auto auto;
+      column-gap: var(--s-3);
+    }
+    .log > .log-row:has(> .log-when) {
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+    }
+  }
+}
+/* Luyện nước sai: nút trong bảng chấm và màn luyện */
+.rv-drill {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+@media (max-width: 1100px) {
+  /* Bảng nằm dưới bàn cờ: nút lên đầu bảng để còn trong màn đầu */
+  .rv-drill {
+    order: -1;
+  }
+}
+.drill-played {
+  margin: 0;
+}
+.drill-played > span:first-child {
+  font-weight: 400;
+  color: var(--text-2);
+}
+.drill-words {
+  display: grid;
+  gap: var(--s-2);
+}
+.drill-words p {
+  margin: 0;
+}
+.drill-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+.drill-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 34px;
+  padding: 0 var(--s-3);
+}
+.drill-list .mono {
+  width: 3em;
+  color: var(--text-3);
+}
+.drill-list .is-current {
+  background: var(--bg-3);
+}
+.drill-list .is-current .mono {
+  color: var(--text-1);
+}
+.drill-san {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.drill-state {
+  margin-left: auto;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.drill-state.is-first {
+  color: var(--ok);
+}
+.drill-list .is-current .drill-state {
+  color: var(--text-1);
+}
+.game-side > .sheet:has(> .drill-words) > .puzzle-bar {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+/* Bàn cờ ở trên, cột phải ở dưới: lời nhận xét sát dưới bàn cờ, hàng nút thay chỗ thanh mục như lúc đánh cờ */
+@media (max-width: 1100px) {
+  .game-side > .sheet:has(> .drill-words) > :is(.pz-head, .drill-played, .drill-list) {
+    display: none;
+  }
+  .game-side > .sheet:has(> .drill-words) {
+    overflow: visible; /* .sheet cắt phần tràn thì hàng nút không ghim theo màn hình được */
+  }
+  .game-side > .sheet:has(> .drill-words) > .puzzle-bar {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg-0);
+  }
+  .drill-head .drill-played {
+    flex: 1;
+    font-size: var(--fs-sm);
+  }
+}
+@media (max-width: 767px) {
+  .app:has(.drill-words) > .nav {
+    display: none;
+  }
+  /* iPhone có thanh Safari chỉ cao chừng 705px: bớt khe dưới bàn cờ cho nút và lời giải thích lọt màn đầu */
+  .game:has(.rv-drill, .drill-words) {
+    row-gap: var(--s-2);
+  }
+  .rv:has(> .rv-drill) {
+    padding-top: var(--s-1);
+  }
+  .screen:has(.drill-words) {
+    padding-bottom: 0;
+  }
+}
+.log-row.drill-row {
+  grid-template-columns: 3em minmax(0, 1fr) auto;
+}
+.drill-cols {
+  color: var(--text-3);
+}
+.drill-cols:hover {
+  background: none;
 }
 /* Đổi bên đang xem lỗi: ba nút chia đều, đủ cao cho ngón tay */
 .rv-view {

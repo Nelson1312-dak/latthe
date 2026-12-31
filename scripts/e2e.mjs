@@ -7,6 +7,7 @@
 // server không cho (bản công khai không có đăng nhập giả).
 
 import { chromium } from 'playwright';
+import { BƯỚC, giảTrangNgoài, TÊN_THỬ, điQuân } from './mock-outside.mjs';
 
 const GỐC = process.argv[2] ?? 'http://localhost:5173';
 const kq = [];
@@ -331,7 +332,93 @@ async function lớpHọc() {
 }
 
 // Hai phần này không dính gì tới tài khoản và ván của các phần dưới: chạy cùng lúc cho nhanh
-const songSong = Promise.all([khách(), lớpHọc(), xemLạiVánDài()]);
+/* 9. Lấy ván theo tên từ chess.com, Lichess (dữ liệu giả) → chấm → luyện nước sai → về lại bảng chấm */
+async function lấyVán() {
+  const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  p.on('pageerror', (e) => lỗiJS.push(`lấy ván: ${e.message.slice(0, 140)}`));
+  const gửiVề = [];
+  p.on('request', (r) => r.url().startsWith(GỐC) && r.url().includes('/api/') && gửiVề.push(`${r.url()} ${r.postData() ?? ''}`));
+  const hỏi = await giảTrangNgoài(p, { hỏngTrước: 1 });
+  const bước = Object.fromEntries(BƯỚC);
+  await p.goto(`${GỐC}/#/xem-lai`, { waitUntil: 'networkidle' });
+  const chưaGõ = hỏi.length;
+  await p.locator('[name=ten]').fill('khong-co-ai');
+  await p.locator('[name=ten]').press('Enter');
+  const báo = await p.locator('.notice-danger').innerText({ timeout: 15000 });
+  ghi('lấy ván: chưa gõ tên thì không hỏi trang ngoài; rớt một lượt thì tự hỏi lại; tên không có thì nói rõ', chưaGõ === 0 && hỏi.length === 2 && /không có ai tên/.test(báo), báo);
+
+  await bước['danh-sach'](p, GỐC);
+  const hàng = p.locator('[data-out-game]');
+  const đầu = (await hàng.first().innerText()).replace(/\s+/g, ' ');
+  const ít = await hàng.count();
+  await p.locator('[data-out-more]').click();
+  ghi('lấy ván: gõ tên hiện ván gần đây, đúng thắng thua của mình', ít === 6 && (await hàng.count()) === 8 && /binh_minh2011.*Thua · đầu hàng/.test(đầu), đầu);
+
+  await bước['bang-cham'](p);
+  const bên = await p.evaluate(() => `${document.querySelector('.rv-view .is-active, .rv-view [aria-pressed="true"]')?.textContent.trim()} ${[...document.querySelectorAll('.game-board .player-name')].at(-1)?.textContent}`);
+  ghi('lấy ván: bấm là chấm, mở sẵn bên của mình', bên === `Trắng ${TÊN_THỬ}`, bên);
+
+  await bước.luyen(p);
+  await bước['luyen-hong'](p);
+  const phạt = (await p.locator('.drill-words').innerText()).replace(/\s+/g, ' ');
+  const lộ = /f7|chiếu hết sau/.test(phạt);
+  await bước['luyen-dung'](p);
+  const giỏi = (await p.locator('.drill-words').innerText()).replace(/\s+/g, ' ');
+  ghi('luyện nước sai: đi hỏng thì thấy bị phạt mà không lộ đáp án, đi đúng thì khen', /Đối thủ có thể đáp .*h5/.test(phạt) && !lộ && /Đúng rồi.*f7/.test(giỏi), `${phạt} | ${giỏi.slice(0, 80)}`);
+  await bước['luyen-xong'](p);
+  const điểm = await p.locator('.prose').innerText();
+  await p.getByText('Về bảng chấm').last().click();
+  ghi('luyện nước sai: xong thì về lại bảng chấm, không phải chấm lại', /lần đầu 0\//.test(điểm) && (await p.locator('.rv-card, .rv-focus').first().waitFor({ timeout: 3000 }).then(() => true, () => false)), điểm);
+
+  // Mở lại màn: ván đã chấm có điểm trong danh sách; tải lại trang thì nhớ tên; quên tên là thôi hỏi
+  await p.getByRole('button', { name: 'Chấm ván khác' }).click();
+  const thấyVán = await hàng.first().evaluate((e) => e.getBoundingClientRect().top >= 0 && e.getBoundingClientRect().bottom <= innerHeight);
+  ghi('chấm ván khác: về đúng chỗ ván vừa chấm, không rơi xuống cuối trang', thấyVán);
+  const cóĐiểm = /\d\d\.\d/.test(await hàng.first().innerText());
+  await p.reload({ waitUntil: 'networkidle' });
+  const nhớ = await hàng.first().waitFor({ timeout: 15000 }).then(() => true, () => false);
+  await p.locator('[data-out-change]').click();
+  await p.locator('[data-out-forget]').click();
+  const lúcQuên = hỏi.length;
+  await p.reload({ waitUntil: 'networkidle' });
+  ghi('lấy ván: ván đã chấm hiện điểm; nhớ tên lần sau; quên tên thì thôi hỏi', cóĐiểm && nhớ && hỏi.length === lúcQuên && (await hàng.count()) === 0, `điểm ${cóĐiểm}, nhớ ${nhớ}`);
+  await p.goto(`${GỐC}/#/luyen`);
+  await p.reload({ waitUntil: 'networkidle' });
+  ghi('luyện nước sai: mở thẳng địa chỉ khi chưa chấm ván thì về màn Chấm ván', (await p.locator('[name=ten]').count()) === 1);
+  // Không dò "e4" trơ trọi: mã ngẫu nhiên của lượt "đang mở trang" có thể chứa đúng hai ký tự đó
+  const lộTên = gửiVề.find((x) => /co-thu-moi|khong-co|binh_minh|pgn|Nc6|e2e4/i.test(x));
+  ghi('lấy ván: tên và ván không gửi về máy chủ của mình', !lộTên, lộTên ?? `${gửiVề.length} lượt gọi`);
+
+  // Từ ván vừa đánh với máy: luyện xong quay lại, ván đó vẫn còn nguyên trên bàn
+  await p.goto(`${GỐC}/#/choi`, { waitUntil: 'networkidle' });
+  await p.locator('[data-level="1"]').click();
+  await p.locator('[data-pick="w"]').click();
+  await p.locator('.qs-play').first().click();
+  for (const uci of ['f2f3', 'g2g4', 'e1f2']) {
+    await p.waitForTimeout(1500);
+    await điQuân(p, uci);
+  }
+  await p.waitForTimeout(1500);
+  // Máy có thể đã chiếu hết ngay ở nước 2 (Hậu h4), khi đó không còn nút đầu hàng
+  const chịuThua = p.locator('.game-bar [data-act="resign"]');
+  for (let i = 0; i < 2 && (await chịuThua.count()); i++) await chịuThua.click({ timeout: 3000 }).catch(() => {});
+  // Hộp kết quả hiện sau nước cuối một nhịp
+  await p.locator('.end-dialog').waitFor({ timeout: 10000 }).catch(() => {});
+  await p.waitForTimeout(800); // app bỏ qua cú bấm lúc hộp chưa hiện hẳn
+  await p.keyboard.press('Escape');
+  const cóNút = await p.locator('[data-drill]').waitFor({ timeout: 40000 }).then(() => true, () => false);
+  if (cóNút) {
+    const nước = () => p.evaluate(() => document.querySelectorAll('.move-list .move:not(.move-empty)').length);
+    const trước = await nước();
+    await p.locator('[data-drill]').click();
+    await p.locator('.drill-words').waitFor();
+    await p.locator('a:visible', { hasText: /bảng chấm/i }).first().click();
+    await p.locator('[data-drill]').waitFor({ timeout: 8000 }).catch(() => {});
+    ghi('luyện nước sai: từ ván với máy, quay lại vẫn còn ván đó', trước > 0 && (await nước()) === trước, `${trước} nước`);
+  } else ghi('luyện nước sai: từ ván với máy, quay lại vẫn còn ván đó', false, 'không thấy nút luyện');
+}
+
+const songSong = Promise.all([khách(), lớpHọc(), xemLạiVánDài(), lấyVán()]);
 songSong.catch(() => {}); // lỗi được ném lại ở chỗ await cuối
 
 /* 1. Sảnh là bàn cờ, chơi được ngay */

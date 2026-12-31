@@ -21,6 +21,8 @@ import { recentGames, type GameRow } from '../../app/games.ts';
 import { fetchGame, saveReview } from '../../app/reviews.ts';
 import { boardMarks, focusReviewView, momentsOf, reviewPanel } from '../report.ts';
 import { button, esc, figurine, iconButton, moveList, notice, playerStrip, rule, sheet, sideGlyph, toolbar } from '../components/index.ts';
+import { clickOutside, keepTyping, mountOutside, outsideBlock, outsideTitle, submitOutside, typeOutside, when } from './outside.ts';
+import type { OutsideGame } from '../../app/outside.ts';
 
 type Phase = 'pick' | 'loading' | 'analysing' | 'done' | 'error';
 
@@ -28,6 +30,8 @@ interface State {
   phase: Phase;
   /** Ván đang xem; null khi đang ở danh sách ván. */
   gameId: number | null;
+  /** Ván lấy theo tên từ chess.com, Lichess (mã ở OutsideGame). */
+  outsideId: string | null;
   pgn: string;
   /** Bên của người chơi. null là hai người cùng máy — soi lỗi cả hai bên. */
   playerSide: Side | null;
@@ -61,6 +65,7 @@ interface State {
 const state: State = {
   phase: 'pick',
   gameId: null,
+  outsideId: null,
   pgn: '',
   playerSide: 'w',
   view: 'w',
@@ -160,6 +165,11 @@ function pickScreen(): string {
     <div class="screen-head">
       <h1>Chấm ván</h1>
     </div>
+    ${rule(outsideTitle())}
+    ${outsideBlock((g) => {
+      const r = đãChấm.get(g.id);
+      return r ? gameAccuracy(r.accuracy[g.side]).toFixed(1) : '';
+    })}
     ${pasteForm()}
     ${rule('Ván trên Lật Cờ', state.games.length ? `<span class="head-meta">${state.games.length} ván</span>` : '')}
     ${
@@ -172,6 +182,48 @@ function pickScreen(): string {
   </div>`;
 }
 
+/* ---------------- Ván lấy theo tên (khối ở outside.ts) ---------------- */
+
+/** Ván đã chấm trong lần mở trang này: bấm lại là có ngay, và danh sách ghi được độ chính xác. */
+const đãChấm = new Map<string, ReviewResult>();
+
+function openOutside(g: OutsideGame, rerender: () => void): void {
+  let pgn = g.pgn;
+  let nước: Pick<ImportedGame, 'note' | 'unsure'> = { note: '', unsure: [] };
+  try {
+    const đọc = readGame(g.pgn);
+    pgn = đọc.pgn;
+    nước = đọc;
+  } catch (err) {
+    Object.assign(state, { phase: 'error', pgn, title: '', result: '', error: (err as Error).message });
+    rerender();
+    return;
+  }
+  Object.assign(state, {
+    gameId: null,
+    outsideId: g.id,
+    pgn,
+    playerSide: null,
+    view: g.side,
+    orientation: g.side,
+    opponent: null,
+    names: g.names,
+    ratings: g.ratings,
+    shared: false,
+    note: nước.note,
+    unsure: nước.unsure,
+    title: `${g.names.w} – ${g.names.b}`,
+    result: g.reason ? outcomeText({ winner: g.winner, reason: g.reason }) : g.winner === 'draw' ? 'Hòa' : `${sideName(g.winner)} thắng`,
+  });
+  const có = đãChấm.get(g.id);
+  if (!có) {
+    void runReview(rerender);
+    return;
+  }
+  Object.assign(state, { review: có, ply: firstPly(có, g.side), phase: 'done' });
+  rerender();
+}
+
 /* ---------------- Dán ván từ chess.com, Lichess ---------------- */
 
 let dán = { pgn: '', error: '' };
@@ -182,22 +234,23 @@ function pasteForm(): string {
   // Danh sách ván tải xong sẽ vẽ lại màn: giữ chữ đang gõ dở trong ô
   const ô = ôDán();
   if (ô) dán.pgn = ô.value;
-  return `${rule('Ván từ chess.com, Lichess')}
+  return `${rule('Dán ván')}
     <form class="class-form pgn-form" data-pgn-form>
-      <label class="pgn-text">Dán ván vào đây, máy tự lọc nước đi rồi chấm luôn
+      <label class="pgn-text">PGN hoặc danh sách nước; máy tự lọc rồi chấm luôn
         <textarea class="field mono" name="pgn" rows="4" spellcheck="false" autocomplete="off"${dán.error ? ' aria-invalid="true"' : ''} placeholder="1. e4 e5 2. Nf3 Nc6 …">${esc(dán.pgn)}</textarea>
       </label>
-      <button class="btn btn-primary" type="submit"><span>Chấm ván</span></button>
+      <button class="btn btn-secondary" type="submit"><span>Chấm ván</span></button>
     </form>
     ${dán.error ? `<div role="alert">${notice(dán.error, 'danger')}</div>` : ''}
-    <p class="muted">Lấy ván: mở ván trên chess.com, bấm Share (Chia sẻ), chép phần PGN. Máy bạn tự chấm, miễn phí, ván không được lưu lại.</p>`;
+    <p class="muted">Lấy PGN: mở ván trên chess.com, bấm Share (Chia sẻ). Máy bạn tự chấm, miễn phí, ván không được lưu lại.</p>`;
 }
 
 /** Tên bên được xem lần gần nhất: lần sau dán ván có tên đó thì mở sẵn đúng bên. Chỉ nằm trên máy này. */
 const BÊN = 'cham-van-xem-ten';
 
 function rememberView(): void {
-  if (!state.names || state.shared || !state.view) return;
+  // Ván lấy theo tên thì luôn mở đúng bên của tên đó, không cần nhớ
+  if (!state.names || state.shared || state.outsideId || !state.view) return;
   try {
     localStorage.setItem(BÊN, state.names[state.view]);
   } catch {
@@ -234,6 +287,7 @@ export function handleReviewPaste(e: ClipboardEvent, rerender: () => void): void
 /** Chữ trong ô vừa dài ra một mạch là vừa dán (bàn phím điện thoại dán không phải lúc nào cũng có sự kiện paste). */
 export function handleReviewInput(e: Event, rerender: () => void): void {
   const ô = e.target as HTMLTextAreaElement;
+  if (ô.matches('[data-out-form] [name=ten]')) typeOutside(e.target as HTMLInputElement);
   if (!ô.matches('[data-pgn-form] [name=pgn]')) return;
   const dàiHơn = ô.value.length - dán.pgn.length;
   dán.pgn = ô.value;
@@ -242,6 +296,10 @@ export function handleReviewInput(e: Event, rerender: () => void): void {
 }
 
 export function handleReviewSubmit(f: HTMLFormElement, rerender: () => void): void {
+  if (f.matches('[data-out-form]')) {
+    submitOutside(f, rerender);
+    return;
+  }
   dán.pgn = String(new FormData(f).get('pgn') ?? '');
   startPasted(rerender);
 }
@@ -255,6 +313,7 @@ function startPasted(rerender: () => void): void {
     const view = rememberedView(g.names);
     Object.assign(state, {
       gameId: null,
+      outsideId: null,
       pgn: g.pgn,
       playerSide: null,
       view,
@@ -281,15 +340,6 @@ function startPasted(rerender: () => void): void {
     if (ô) ô.value = dán.pgn;
     rerender();
   }
-}
-
-function when(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const h = Math.floor(diff / 3600_000);
-  if (h < 1) return 'vừa xong';
-  if (h < 24) return `${h} giờ`;
-  const d = Math.floor(h / 24);
-  return d === 1 ? 'hôm qua' : `${d} ngày`;
 }
 
 /* ---------------- Xem lại một ván ---------------- */
@@ -366,6 +416,7 @@ function resultScreen(r: ReviewResult): string {
             opponent: tên(opp),
             ply,
             meName: state.shared && me ? tên(me) : undefined,
+            noDrill: state.shared,
           }),
           // Điện thoại không có thanh công cụ phía trên: đây là đường quay lại duy nhất
           state.shared ? '' : `<button class="btn btn-secondary rv-again" type="button"><span>Chấm ván khác</span></button>`,
@@ -413,6 +464,7 @@ async function runReview(rerender: () => void): Promise<void> {
     state.review = result;
     state.ply = firstPly(result, state.view);
     state.phase = 'done';
+    if (state.outsideId) đãChấm.set(state.outsideId, result);
     if (state.gameId) await saveReview(state.gameId, result);
     rerender();
   } catch (err) {
@@ -430,12 +482,22 @@ function backToPick(): void {
   state.phase = 'pick';
   state.review = null;
   state.gameId = null;
+  state.outsideId = null;
   state.title = '';
   state.result = '';
   state.note = '';
   state.unsure = [];
   dán.pgn = '';
   if (location.hash !== '#/xem-lai') location.hash = '#/xem-lai';
+}
+
+/** Từ bảng chấm về danh sách: đứng ở ván vừa chấm (bảng chấm dài, giữ chỗ cuộn cũ là rơi xuống cuối trang). */
+function toPick(rerender: () => void): void {
+  const vừaChấm = state.outsideId;
+  backToPick();
+  rerender();
+  window.scrollTo(0, 0);
+  if (vừaChấm) document.querySelector(`[data-out-game="${CSS.escape(vừaChấm)}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 
 /**
@@ -455,11 +517,13 @@ export function mountReview(rerender: () => void): void {
     openGame(muốn, rerender, Number(routeQuery().get('ply')) || undefined);
     return;
   }
-  if (state.phase === 'pick' && auth.user && !state.games.length) {
+  if (state.phase !== 'pick') return;
+  mountOutside(rerender);
+  if (auth.user && !state.games.length) {
     void recentGames().then((games) => {
       if (!games.length) return;
       state.games = games;
-      rerender();
+      keepTyping(rerender);
     });
   }
 }
@@ -472,6 +536,7 @@ export function openGame(id: number, rerender: () => void, ply?: number): void {
   state.shared = false;
   state.note = '';
   state.unsure = [];
+  state.outsideId = null;
   state.gameId = id;
   state.title = '';
   state.result = '';
@@ -519,8 +584,8 @@ export function openGame(id: number, rerender: () => void, ply?: number): void {
 export function handleReviewClick(target: HTMLElement, rerender: () => void): boolean {
   // Bấm lại tab "Chấm ván" khi đang xem một ván: địa chỉ không đổi nên trình duyệt không báo gì
   if (target.closest('a[href="#/xem-lai"]')) {
-    if (state.phase === 'done' || state.phase === 'error') backToPick();
-    rerender();
+    if (state.phase === 'done' || state.phase === 'error') toPick(rerender);
+    else rerender();
     return true;
   }
 
@@ -532,6 +597,12 @@ export function handleReviewClick(target: HTMLElement, rerender: () => void): bo
     rememberView();
     rerender();
     focusReviewView();
+    return true;
+  }
+
+  const ngoài = clickOutside(target, rerender);
+  if (ngoài) {
+    if (ngoài !== true) openOutside(ngoài, rerender);
     return true;
   }
 
@@ -558,7 +629,6 @@ export function handleReviewClick(target: HTMLElement, rerender: () => void): bo
       cancelRequested = true;
     },
     'Thử lại': () => void runReview(rerender),
-    'Chấm ván khác': backToPick,
     'Lật bàn cờ': () => {
       state.orientation = state.orientation === 'w' ? 'b' : 'w';
     },
@@ -576,6 +646,10 @@ export function handleReviewClick(target: HTMLElement, rerender: () => void): bo
     },
   };
 
+  if (label === 'Chấm ván khác') {
+    toPick(rerender);
+    return true;
+  }
   const run = actions[label];
   if (!run) return false;
   run();
@@ -599,6 +673,7 @@ export function openReviewResult(o: {
   state.ratings = {};
   state.shared = o.shared ?? false;
   state.phase = 'done';
+  state.outsideId = null;
   state.gameId = o.gameId;
   state.pgn = o.pgn;
   state.playerSide = o.playerSide;

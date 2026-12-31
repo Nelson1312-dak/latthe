@@ -14,7 +14,9 @@ export type PingEvent =
   | 'coach_open'
   | 'mini_open'
   | 'pwa_install'
-  | 'class_sample';
+  | 'class_sample'
+  | 'outside_load'
+  | 'drill_start';
 
 export function ping(e: PingEvent): void {
   try {

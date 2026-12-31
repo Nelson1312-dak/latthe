@@ -7,6 +7,7 @@
 
 import { chromium } from 'playwright';
 import { securityHeaders } from './security-headers.mjs';
+import { BƯỚC, giảTrangNgoài, TÊN_THỬ } from './mock-outside.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:4180';
 const headers = Object.fromEntries(securityHeaders('').map((h) => [h.key.toLowerCase(), h.value]));
@@ -38,6 +39,15 @@ const đi = async (path, chờ = 1500) => {
 // Đăng nhập thử để vào được các màn cần tài khoản
 await đi('/');
 await page.evaluate(() => fetch('/api/auth/dev', { method: 'POST', body: JSON.stringify({ name: 'Thử CSP' }) }));
+
+// Lấy ván theo tên hỏi thẳng chess.com, Lichess: CSP phải cho qua (dữ liệu giả)
+await giảTrangNgoài(page);
+await BƯỚC[0][1](page, BASE);
+await page.locator('[data-out-change]').click();
+await page.locator('[data-out-site="lichess"]').click();
+await page.locator('[name=ten]').fill(TÊN_THỬ);
+await page.locator('[name=ten]').press('Enter');
+await page.locator('.log-name', { hasText: 'Stockfish' }).waitFor({ timeout: 15000 }).catch(() => vi_phạm.push('không lấy được danh sách ván Lichess'));
 
 for (const p of ['/', '/#/choi', '/#/on-tap', '/#/hoc', '/#/huan-luyen', '/#/tai-khoan', '/#/xem-lai']) await đi(p);
 

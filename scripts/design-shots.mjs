@@ -13,6 +13,7 @@
 
 import { chromium } from 'playwright';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { BƯỚC, giảTrangNgoài } from './mock-outside.mjs';
 
 const BASE = process.env.BASE ?? 'http://localhost:5180';
 const OUT = 'shots/review';
@@ -55,6 +56,12 @@ for (const [cỡ, w, h] of [
   // Khách
   await tới(p, '');
   await chụp(p, `${cỡ}-khach-sanh`);
+  // Ván chess.com theo tên → bảng chấm → luyện nước sai (dữ liệu giả)
+  await giảTrangNgoài(p);
+  for (const [tên, làm] of BƯỚC) {
+    await làm(p, BASE);
+    await chụp(p, `${cỡ}-${tên}`);
+  }
   if (cỡ === 'safari') {
     await ctx.close();
     continue;

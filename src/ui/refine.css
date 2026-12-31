@@ -855,11 +855,11 @@ a {
 }
 .pz-recent .is-ok {
   background: var(--cls-best);
-  color: #1a1917;
+  color: var(--on-badge);
 }
 .pz-recent .is-bad {
   background: var(--danger);
-  color: #1a1917;
+  color: var(--on-badge);
 }
 @media (max-width: 767px) {
   /* Bàn cờ liền mép: dòng "Trắng đi" phía trên vẫn giữ lề như thanh người chơi */

@@ -120,7 +120,7 @@ export async function reviewGame(pgn: string, engine: Analyser, opts: ReviewOpti
  * Nước đã đi nằm trong các nước engine gợi ý thì có hai lần đo điểm của nó: ở thế trước và ở thế
  * sau. Lấy lần nhẹ tội hơn khi xếp loại. Đo với Stockfish bản đầy đủ: khớp nhãn hơn, bớt báo oan.
  */
-function kinder(after: Score, own: Score | undefined, side: Side): Score {
+export function kinder(after: Score, own: Score | undefined, side: Side): Score {
   if (!own) return after;
   return (side === 'w' ? 1 : -1) * (winningChances(own) - winningChances(after)) > 0 ? own : after;
 }
@@ -136,7 +136,7 @@ function ranked<T extends { uci: string; score: Score }>(lines: T[], side: Side)
  * Thế đã hết cờ thì engine không trả dòng nào. Chiếu hết là thắng tuyệt đối, không phải thế
  * ngang: từng lấy mặc định 0 nên chính nước chiếu hết bị chấm 8,5 điểm chính xác.
  */
-function scoreAtEnd(fen: string): Score {
+export function scoreAtEnd(fen: string): Score {
   const o = new Game(fen).outcome();
   return o && o.winner !== 'draw' ? { mate: o.winner === 'w' ? 1 : -1 } : { cp: 0 };
 }
