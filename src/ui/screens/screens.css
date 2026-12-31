@@ -3415,6 +3415,44 @@ a.btn:hover {
 .class-form .btn {
   min-height: 44px;
 }
+.pgn-form {
+  max-width: 72ch;
+}
+.pgn-form .pgn-text {
+  flex-basis: 100%;
+  max-width: none;
+}
+.pgn-form small {
+  line-height: 1.5;
+}
+.pgn-form .btn {
+  height: 44px;
+}
+.pgn-form textarea::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
+.pgn-form [aria-invalid] {
+  border-color: var(--danger);
+}
+.pgn-form + .muted,
+.pgn-form + [role='alert'] {
+  margin: var(--s-2) 0 var(--s-5);
+  font-size: var(--fs-sm);
+}
+.rv-again {
+  margin: var(--s-2) 0;
+}
+.screen-head h1 {
+  overflow-wrap: anywhere;
+}
+
+.pgn-form textarea.field {
+  height: auto;
+  padding: var(--s-2);
+  line-height: 1.5;
+  resize: vertical;
+}
 .class-code {
   display: flex;
   flex-wrap: wrap;

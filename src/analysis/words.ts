@@ -29,6 +29,17 @@ export function movesVi(text: string): string {
   });
 }
 
+/**
+ * Câu mẫu của Huấn luyện viên gọi bên vừa đi là "bạn", bên kia là "đối thủ". Xem nước của đối
+ * thủ, hoặc ván chấm cả hai bên, thì phải đổi vai, không thì "bạn bỏ lỡ chiếu hết" là nói nhầm người.
+ */
+export function swapRoles(text: string, mover: string, other: string): string {
+  return text.replace(/bạn|đối thủ/gi, (x) => {
+    const tên = x.toLowerCase() === 'bạn' ? mover : other;
+    return x[0] === x[0].toUpperCase() ? tên[0].toUpperCase() + tên.slice(1) : tên;
+  });
+}
+
 /** Thế cờ nhìn từ phía `side`, nói bằng lời (điểm engine theo Trắng). */
 export function thếCờ(score: Score, side: Side): string {
   const w = winPercent(score);

@@ -60,6 +60,30 @@ const kéo = async (p, từ, tới) => {
   await p.mouse.up();
 };
 
+/* Xem lại ván dài trên máy tính: tua nước thì thẻ "vì sao" phải đứng yên trong màn, đọc sổ thì sổ vẫn chạy theo */
+async function xemLạiVánDài() {
+  const p = await (await b.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
+  p.on('pageerror', (e) => lỗiJS.push(`ván dài: ${e.message.slice(0, 140)}`));
+  await p.goto(`${GỐC}/#/xem-lai`, { waitUntil: 'networkidle' });
+  await p.locator('[name=pgn]').fill('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Nc3 Nxe4 8. O-O Nxc3 9. bxc3 Bxc3 10. Qb3 Bxa1 11. Bxf7+ Kf8 12. Bg5 Ne7 13. Ne5 Bxd4 14. Bg6 d5 15. Qf3+ Bf5 16. Bxf5 Bxe5 17. Be6+ Bf6 18. Bxf6 gxf6');
+  await p.getByRole('button', { name: 'Chấm ván' }).click();
+  await p.locator('.rv-focus > p').first().waitFor({ timeout: 60000 });
+  // Bấm bằng chuột ở đúng toạ độ: locator.click() tự cuộn cột trước khi bấm, người dùng thì không
+  const bấm = async (tên) => {
+    const h = await p.locator(`button[title="${tên}"]`).boundingBox();
+    await p.mouse.click(h.x + h.width / 2, h.y + h.height / 2);
+  };
+  await bấm('Tới nước mới nhất');
+  for (let i = 0; i < 6; i++) await bấm('Lùi một nước');
+  const nước = await p.locator('.move.is-current').getAttribute('data-ply');
+  const thẻ = await p.evaluate(() => document.querySelector('.rv-focus > p').getBoundingClientRect().top - document.querySelector('.game-side').getBoundingClientRect().top);
+  await p.locator('.game-side').evaluate((e) => (e.scrollTop = 9999));
+  await p.locator('.move[data-ply="20"]').click();
+  for (let i = 0; i < 10; i++) await bấm('Tiến một nước');
+  const sổ = await p.evaluate(() => document.querySelector('.move-bar').getBoundingClientRect().top - document.querySelector('.move.is-current').getBoundingClientRect().bottom);
+  ghi('xem lại ván dài: tua nước không cuộn mất thẻ giải thích, đọc sổ thì sổ chạy theo', nước === '30' && thẻ >= 0 && thẻ < 600 && sổ >= -2, `nước ${nước}, thẻ ${Math.round(thẻ)}px, sổ ${Math.round(sổ)}px`);
+}
+
 /* 7. Người lạ lần đầu vào: đi quân là chơi, tải lại không mất ván, hết ván đăng nhập thì ván được lưu */
 async function khách() {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
@@ -86,6 +110,33 @@ async function khách() {
   const xanh = await đổiBàn('green');
   ghi('cài đặt: thử bàn Trắng đen rồi quay về thì có lại quân hình', đen === 'chu mono' && xanh === 'merida green', `${đen} → ${xanh}`);
   await p.keyboard.press('Escape');
+  // Dán ván chess.com: dán hỏng thì báo và giữ chữ, dán đúng thì chấm và nói đúng ai bị phạt
+  await p.goto(`${GỐC}/#/xem-lai`);
+  await p.locator('[name=pgn]').fill('1. e4 e5 2. Ke5');
+  await p.getByRole('button', { name: 'Chấm ván' }).click();
+  const báo = await p.locator('.notice-danger').innerText();
+  const giữ = await p.locator('[name=pgn]').inputValue();
+  await p.locator('[name=pgn]').fill('[White "an"]\n[Black "<b>binh</b>"]\n[Result "0-1"]\n[Termination "binh won by resignation"]\n\n1. e4 e5 $1 2. Qh5 Nc6 3. Qxe5+ $4 Nxe5 0-1');
+  await p.locator('[name=side]').selectOption('w');
+  await p.getByRole('button', { name: 'Chấm ván' }).click();
+  await p.locator('.move[data-ply="5"]').click({ timeout: 30000 });
+  const lời = await p.locator('.rv-focus').innerText();
+  const đầu = await p.locator('.play-head').innerText();
+  ghi(
+    'dán ván chess.com: báo chỗ hỏng, chấm được, nói đúng bên bị phạt',
+    /Nước 2\. Ke5/.test(báo) && giữ.includes('Ke5') && /Bạn thua · đầu hàng/.test(đầu) && /Đối thủ có thể đáp/.test(lời) && (await p.locator('.player-name b').count()) === 0,
+    `${báo} | ${lời.replace(/\s+/g, ' ').slice(0, 160)}`,
+  );
+  // Điện thoại: chấm xong phải quay lại được ô dán, bằng nút hoặc bằng cách đi vòng qua màn khác
+  await p.getByRole('button', { name: 'Chấm ván khác' }).click();
+  const lại = await p.locator('[name=pgn]').inputValue();
+  await p.goto(`${GỐC}/#/xem-lai?game=999999999`);
+  await p.locator('.notice-danger').waitFor();
+  await p.goto(`${GỐC}/#/hoc`);
+  await p.goto(`${GỐC}/#/xem-lai`);
+  ghi('dán ván: chấm xong quay lại được ô dán', lại === '' && (await p.locator('[name=pgn]').count()) === 1);
+  await p.goto(`${GỐC}/#/`);
+  await p.locator('[data-pick="b"]').waitFor();
   // Cầm Đen: vuốt trên bàn để cuộn trang thì không được tự vào ván, chạm một cái thì vào
   const vàoVán = () => p.locator('.game-bar').count();
   await p.locator('[data-pick="b"]').click();
@@ -215,7 +266,7 @@ async function lớpHọc() {
 }
 
 // Hai phần này không dính gì tới tài khoản và ván của các phần dưới: chạy cùng lúc cho nhanh
-const songSong = Promise.all([khách(), lớpHọc()]);
+const songSong = Promise.all([khách(), lớpHọc(), xemLạiVánDài()]);
 songSong.catch(() => {}); // lỗi được ném lại ở chỗ await cuối
 
 /* 1. Sảnh là bàn cờ, chơi được ngay */

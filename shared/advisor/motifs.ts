@@ -22,6 +22,8 @@ export interface Motif {
   square?: Square;
   /** Tên quân tiếng Việt, ví dụ "Mã". */
   piece?: string;
+  /** Quân bị hở vẫn có người giữ, nhưng bị quân rẻ hơn này nhắm ("Tượng"). Không có là không ai giữ. */
+  by?: string;
   /** Ô bị tấn công, dùng cho đòn đôi. */
   targets?: Square[];
   /** Nước đi liên quan, dạng SAN. */
@@ -46,9 +48,9 @@ const other = (s: Side): Side => (s === 'w' ? 'b' : 'w');
  * Quân của `side` đang bị bỏ hở: bị tấn công mà không được bảo vệ, hoặc bị một
  * quân rẻ hơn tấn công. Bỏ qua Vua (bị chiếu là chuyện khác).
  */
-export function hangingPieces(fen: string, side: Side): { square: Square; piece: string; value: number }[] {
+export function hangingPieces(fen: string, side: Side): { square: Square; piece: string; value: number; by?: string }[] {
   const board = new Chess(fen);
-  const out: { square: Square; piece: string; value: number }[] = [];
+  const out: { square: Square; piece: string; value: number; by?: string }[] = [];
   for (const row of board.board()) {
     for (const cell of row) {
       if (!cell || cell.color !== side || cell.type === 'k') continue;
@@ -58,10 +60,9 @@ export function hangingPieces(fen: string, side: Side): { square: Square; piece:
       const defenders = board.attackers(sq, side);
       const value = VALUE[cell.type];
       // Không ai đỡ, hoặc kẻ tấn công rẻ hơn quân bị tấn công
-      const cheapestAttacker = Math.min(...attackers.map((a) => VALUE[board.get(a as Square)!.type]));
-      if (!defenders.length || cheapestAttacker < value) {
-        out.push({ square: sq, piece: PIECE_NAME[cell.type], value });
-      }
+      const rẻNhất = attackers.map((a) => board.get(a as Square)!.type).sort((a, b) => VALUE[a] - VALUE[b])[0];
+      if (!defenders.length) out.push({ square: sq, piece: PIECE_NAME[cell.type], value });
+      else if (VALUE[rẻNhất] < value) out.push({ square: sq, piece: PIECE_NAME[cell.type], value, by: PIECE_NAME[rẻNhất] });
     }
   }
   return out.sort((a, b) => b.value - a.value);
@@ -201,10 +202,12 @@ export function detectMotifs(ctx: MoveContext): Motif[] {
     found.push({ kind: 'missedMate' });
   }
 
-  // Quân mình bị bỏ hở sau nước đi
-  const hanging = hangingPieces(ctx.fenAfter, ctx.side);
+  // Quân mình bị bỏ hở sau nước đi, và đối thủ ăn được thật (không bị ghim, không đang phải đỡ chiếu)
+  const ăn = new Set(new Chess(ctx.fenAfter).moves({ verbose: true }).filter((m) => m.captured).map((m) => m.to as string));
+  const hanging = hangingPieces(ctx.fenAfter, ctx.side).filter((h) => ăn.has(h.square));
   if (hanging.length && hanging[0].value >= 3) {
-    found.push({ kind: 'hanging', square: hanging[0].square, piece: hanging[0].piece });
+    const { square, piece, by } = hanging[0];
+    found.push({ kind: 'hanging', square, piece, ...(by ? { by } : {}) });
   }
 
   if (ctx.replyUci) {

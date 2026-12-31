@@ -72,7 +72,7 @@ export async function judgeMove(fenBefore: string, uci: string, ply: number): Pr
     cls,
     accuracy: moveAccuracy(wb, wa),
   };
-  const facts = factsForMove(reviewed);
+  const facts = factsForMove(reviewed, sau[0]);
 
   // Đường đi tốt nhất, đổi ra SAN để nói thành lời
   const line: AssistVerdict['line'] = [];

@@ -32,7 +32,7 @@ import { applyPrefs, BOARD_THEMES, fitBoardToPieces, PIECE_SETS, pickLook, prefs
 import { homeSide, mountHome, resetHome } from './ui/screens/home.ts';
 import { handlePlayClick, mountPlay, play, playBar, setBotLevel } from './ui/screens/play.ts';
 import { playBot } from './ui/screens/play-bot.ts';
-import { handleReviewClick, mountReview, review } from './ui/screens/review.ts';
+import { enterReview, handleReviewClick, handleReviewSubmit, mountReview, review } from './ui/screens/review.ts';
 import { handleTrainClick, mountTrain, startDaily, startLesson, startPuzzleId, syncClassRun, train } from './ui/screens/train.ts';
 import { handleLearnClick, learn, mountLearn, resetLearn } from './ui/screens/learn.ts';
 import { handleOnlineClick, hasLiveGame, leaveOnline, markOnlineEndSeen, miniOnline, mountOnline, online, onlineBar } from './ui/screens/online.ts';
@@ -438,7 +438,12 @@ function hiệnNướcĐangXem(root: ParentNode, nướcTrước: string | null)
     const c = cột.getBoundingClientRect();
     const h = hàng.getBoundingClientRect();
     if (h.top < c.top) cột.scrollTop -= c.top - h.top;
-    else if (h.bottom > c.bottom - thanh) cột.scrollTop += h.bottom - (c.bottom - thanh);
+    else if (h.bottom > c.bottom - thanh) {
+      // Đang đọc thẻ "vì sao nước này hỏng" (bấm Tiếp, ◁ ▷) thì đừng cuộn nó khỏi màn để
+      // theo sổ nước. Đã kéo xuống đọc sổ rồi thì cứ theo.
+      const thẻ = cột.querySelector('.rv-focus > p')?.getBoundingClientRect().top ?? -Infinity;
+      if (thẻ < c.top - 1) cột.scrollTop += h.bottom - (c.bottom - thanh);
+    }
   }
 }
 
@@ -513,6 +518,7 @@ function render(): void {
   const nướcCũ = app.dataset.route === r ? (app.querySelector<HTMLElement>('.move-list .move.is-current')?.dataset.ply ?? null) : null;
   // Bấm "Tiếp" (khoảnh khắc sau) bằng bàn phím: vẽ lại thay nút mới, giữ tiêu điểm ở đó
   const đangỞTiếp = document.activeElement?.classList.contains('rv-next') ?? false;
+  if (r === 'xem-lai' && app.dataset.route !== r) enterReview();
   app.innerHTML =
     siteHeader(r) +
     `<main>${away ? miniAway() : screen.render()}${siteFooter()}</main>` +
@@ -852,6 +858,11 @@ document.addEventListener('pointercancel', () => (tap = null), true);
 
 document.addEventListener('submit', (e) => {
   const f = e.target as HTMLFormElement;
+  if (f.matches('[data-pgn-form]')) {
+    e.preventDefault();
+    handleReviewSubmit(f, render);
+    return;
+  }
   if (!f.matches('[data-class-form]')) return;
   e.preventDefault();
   if (route() === 'lop') handleClassroomSubmit(f, render);

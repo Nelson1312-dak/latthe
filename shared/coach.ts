@@ -115,7 +115,7 @@ function after(m: CoachMove): string | null {
 }
 
 /** Kiểu lỗi của một nước hỏng (giống lời bình trong ván: cùng bộ nhận diện). */
-function motifsOf(m: CoachMove, scoreBefore: S): MotifKind[] {
+function motifsOf(m: CoachMove, scoreBefore: S, replyUci?: string): MotifKind[] {
   const fenAfter = after(m);
   if (!fenAfter) return [];
   const sign = m.side === 'w' ? 1 : -1;
@@ -125,7 +125,7 @@ function motifsOf(m: CoachMove, scoreBefore: S): MotifKind[] {
       fenAfter,
       san: m.san,
       side: m.side,
-      replyUci: m.best?.[0]?.uci,
+      replyUci, // nước đáp của ĐỐI THỦ, tức nước tốt nhất ở thế cờ kế tiếp
       hadMate: scoreBefore.mate !== undefined && sign * scoreBefore.mate > 0,
       allowsMate: m.scoreAfter.mate !== undefined && sign * m.scoreAfter.mate < 0,
       materialBefore: sign * material(m.fenBefore).diff,
@@ -165,7 +165,7 @@ export function gameInsight(g: CoachGame, gameId?: number): GameInsight {
     if (!BAD.has(m.cls)) return;
     const before = m.scoreBefore ?? moves[i - 1]?.scoreAfter ?? { cp: 0 };
     // Một nước chỉ tính kiểu lỗi chính (cái đầu tiên bộ nhận diện thấy)
-    const k = motifsOf(m, before)[0];
+    const k = motifsOf(m, before, moves[i + 1]?.best?.[0]?.uci)[0];
     if (k) out.motifs.push({ kind: k, ply: m.ply, san: m.san });
   });
   out.accSum = r1(out.accSum);

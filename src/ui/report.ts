@@ -21,7 +21,7 @@ import type { Square } from '../../shared/fen.ts';
 import { scoreFor, winningChances, type MoveClass } from '../../shared/winrate.ts';
 import { whyText } from '../../shared/advisor/templates.ts';
 import { factsForMove } from '../app/advisor.ts';
-import { thếCờ } from '../analysis/words.ts';
+import { swapRoles, thếCờ } from '../analysis/words.ts';
 import { classBadge, figurine, moveText, notice } from './components/index.ts';
 import { icon } from './icons.ts';
 import type { ShareState } from '../app/share.ts';
@@ -180,19 +180,27 @@ function betterLine(m: ReviewedMove): string {
 }
 
 /** Thẻ nước đang xem: xếp loại, vì sao, nên đi gì, thế cờ đổi ra sao. */
-function focusCard(m: ReviewedMove | null, me: Side | null, meName?: string): string {
+function focusCard(m: ReviewedMove | null, me: Side | null, meName?: string, reply?: ReviewedMove['best'][number]): string {
   if (!m) return `<p class="rv-why">Thế cờ đầu ván.</p>`;
   const bad = BAD_MOVES.includes(m.cls);
-  const ai = me && m.side !== me ? 'Đối thủ' : me ? (meName ?? 'Bạn') : m.side === 'w' ? 'Trắng' : 'Đen';
+  const gọi = (s: Side) => (!me ? (s === 'w' ? 'Trắng' : 'Đen') : s === me ? (meName ?? 'bạn') : 'đối thủ');
+  const kia: Side = m.side === 'w' ? 'b' : 'w';
+  const vìSao = () => moveText(swapRoles(whyText(factsForMove(m, reply), { tip: m.side === me }), gọi(m.side), gọi(kia)));
+  // Nước đáp lại mạnh nhất: thấy đối thủ làm gì được mới hiểu vì sao nước vừa đi hỏng
+  const phạt =
+    reply && (m.cls === 'mistake' || m.cls === 'blunder')
+      ? `<p class="rv-better"><span>${gọi(kia)[0].toUpperCase()}${gọi(kia).slice(1)} có thể đáp</span>${figurine(reply.san, kia)}</p>`
+      : '';
   const trước = thếCờ(m.scoreBefore, m.side);
   const sau = thếCờ(m.scoreAfter, m.side);
   return `<p class="rv-move">
       <span class="mono">${moveNo(m)}</span>${figurine(m.san, m.side)}${classBadge(m.cls, 'md')}
       <b style="color:var(--cls-${m.cls})">${CLASS_LABEL[m.cls]}</b>
     </p>
-    <p class="rv-why">${bad ? moveText(whyText(factsForMove(m))) : (CLASS_NOTE[m.cls] ?? '')}</p>
+    <p class="rv-why">${bad ? vìSao() : (CLASS_NOTE[m.cls] ?? '')}</p>
+    ${phạt}
     ${bad ? betterLine(m) : ''}
-    ${bad && trước !== sau ? `<p class="rv-shift">Thế cờ của ${meName && ai === meName ? ai : ai.toLowerCase()}: ${trước} → <b>${sau}</b></p>` : ''}`;
+    ${bad && trước !== sau ? `<p class="rv-shift">Thế cờ của ${gọi(m.side)}: ${trước} → <b>${sau}</b></p>` : ''}`;
 }
 
 /**
@@ -248,7 +256,7 @@ export function reviewPanel(r: ReviewResult, v: PanelView): string {
               .join('')}</div>`
           : ''
       }
-      ${focusCard(current, me, v.meName?.replace(/[<>&"]/g, ''))}
+      ${focusCard(current, me, v.meName?.replace(/[<>&"]/g, ''), current ? r.moves[current.ply]?.best[0] : undefined)}
     </div>
     ${
       v.coach

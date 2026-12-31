@@ -1,6 +1,6 @@
 // Nước đi trong câu văn: người mới đọc "Mã f3", không phải "Nf3".
 import { describe, expect, it } from 'vitest';
-import { movesVi } from '../src/analysis/words.ts';
+import { movesVi, swapRoles } from '../src/analysis/words.ts';
 
 describe('movesVi', () => {
   it.each([
@@ -14,5 +14,16 @@ describe('movesVi', () => {
 
   it('không đụng nước Tốt, tên ô và chữ thường', () => {
     for (const s of ['Nước cần đi là e4.', 'Mã đen vừa nhảy vào d4.', 'Hãy nhìn con Xe.', 'Bạn đi trước.']) expect(movesVi(s)).toBe(s);
+  });
+});
+
+describe('swapRoles', () => {
+  it('nước của đối thủ: "bạn" là họ, "đối thủ" là mình', () => {
+    expect(swapRoles('Bạn bỏ lỡ nước Nxh8. Đối thủ ăn được mà bạn không ăn lại được.', 'đối thủ', 'bạn')).toBe(
+      'Đối thủ bỏ lỡ nước Nxh8. Bạn ăn được mà đối thủ không ăn lại được.',
+    );
+  });
+  it('chấm cả hai bên thì gọi theo màu quân', () => {
+    expect(swapRoles('Sau nước này đối thủ có đường chiếu hết.', 'Đen', 'Trắng')).toBe('Sau nước này Trắng có đường chiếu hết.');
   });
 });

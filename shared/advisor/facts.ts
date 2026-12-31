@@ -41,6 +41,7 @@ export function allowedPieces(f: Facts): Set<string> {
   f.dongChinh.forEach(addSan);
   for (const m of f.the) {
     if (m.piece) out.add(m.piece);
+    if (m.by) out.add(m.by);
     if (m.san) addSan(m.san);
     // Đòn đôi thì nhắc tới Vua là hợp lý
     if (m.kind === 'fork' || m.kind === 'backRank' || m.kind === 'missedMate' || m.kind === 'hangsMate') out.add('Vua');

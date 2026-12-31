@@ -1,5 +1,8 @@
 // Nhận diện kiểu lỗi. Mỗi mô-típ có thế cờ CÓ lỗi và thế cờ KHÔNG có lỗi —
 // nhận nhầm cũng tai hại như bỏ sót, vì lời bình sẽ nói sai.
+import { whyText } from '../shared/advisor/templates.ts';
+import { factsForMove } from '../src/app/advisor.ts';
+import type { ReviewedMove } from '../src/analysis/review.ts';
 import { describe, expect, it } from 'vitest';
 import {
   backRankWeak,
@@ -142,5 +145,51 @@ describe('detectMotifs', () => {
       side: 'w',
     });
     expect(m).toEqual([]);
+  });
+});
+
+describe('quân bị hở: nói đúng là có ai giữ hay không', () => {
+  const hở = (fenAfter: string, side: 'w' | 'b') =>
+    detectMotifs({ fenBefore: fenAfter, fenAfter, san: '', side }).find((m) => m.kind === 'hanging');
+
+  it('Hậu d7 có Tượng, Vua giữ nhưng bị Tượng b5 nhắm: ghi rõ bị quân nào nhắm', () => {
+    const m = hở('r1b1kb1r/p2q3p/4p3/1Bpp2p1/1P6/2P3P1/P3QP1P/R4RK1 w kq - 0 21', 'b');
+    expect(m).toEqual({ kind: 'hanging', square: 'd7', piece: 'Hậu', by: 'Tượng' });
+  });
+
+  it('không ai giữ thì không ghi by', () => {
+    expect(hở('4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1', 'b')).toEqual({ kind: 'hanging', square: 'd5', piece: 'Mã' });
+  });
+
+  it('đối thủ đang bị chiếu, không ăn được Hậu thì không nói Hậu bị hở', () => {
+    const m = hở('r1b1kb1r/p2q3p/4p3/1Bpp2p1/1P5n/2P3P1/P3QPKP/R4R2 w kq - 0 22', 'b');
+    expect(m).toEqual({ kind: 'hanging', square: 'h4', piece: 'Mã', by: 'Tốt' });
+  });
+});
+
+describe('factsForMove: câu "vì sao" khớp với nước đáp và nước nên đi', () => {
+  const nước = (o: Partial<ReviewedMove>): ReviewedMove => ({
+    ply: 10, san: 'a6', uci: 'a7a6', side: 'b', scoreBefore: { cp: 0 }, scoreAfter: { cp: 400 }, best: [], cls: 'blunder', accuracy: 10,
+    fenBefore: 'r2qk2r/ppp2ppp/8/8/3N4/8/PPP2PPP/R2QK2R b KQkq - 0 1',
+    fenAfter: 'r2qk2r/1pp2ppp/p7/8/3N4/8/PPP2PPP/R2QK2R w KQkq - 0 2',
+    ...o,
+  });
+
+  it('nhận ra đòn đôi từ nước đáp của đối thủ', () => {
+    const m = nước({ fenAfter: 'r3k2r/ppp2ppp/8/3N4/8/8/PPP2PPP/R3K2R w KQkq - 0 2' });
+    expect(factsForMove(m, { uci: 'd5c7' }).the[0]).toMatchObject({ kind: 'fork', square: 'c7', targets: ['a8', 'e8'] });
+    expect(factsForMove(m).the.some((t) => t.kind === 'fork')).toBe(false);
+  });
+
+  it('quân hở mà đối thủ có nước mạnh hơn việc ăn nó thì không nói tới', () => {
+    const m = nước({ fenAfter: '4k3/8/8/3n4/8/8/8/3RK2Q w - - 0 2' });
+    expect(factsForMove(m, { uci: 'd1d5' }).the[0]).toMatchObject({ kind: 'hanging', square: 'd5' });
+    expect(factsForMove(m, { uci: 'h1h8' }).the.some((t) => t.kind === 'hanging')).toBe(false);
+  });
+
+  it('nước của người khác: giải thích, không khuyên', () => {
+    const f = factsForMove(nước({ scoreAfter: { mate: 3 } }));
+    expect(whyText(f)).toContain('Cần đỡ ngay');
+    expect(whyText(f, { tip: false })).toBe('Sau nước này đối thủ có đường chiếu hết.');
   });
 });
