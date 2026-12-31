@@ -730,8 +730,8 @@
 .seg-item:last-child {
   border-radius: 0 var(--r-sm) var(--r-sm) 0;
 }
+/* Rê chuột chỉ sáng chữ: đổi cả nền thì trông như hai ô cùng được chọn */
 .seg-item:hover {
-  background: var(--bg-3);
   color: var(--text-1);
 }
 .seg-item.is-active {
@@ -1798,6 +1798,10 @@ button.top-link {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.rv-acc.is-even .rv-acc-opp b {
+  font-size: 28px;
+  color: var(--text-1);
 }
 .rv-acc-main b {
   font-size: 28px;
@@ -2958,10 +2962,23 @@ a.quick {
   display: grid;
   gap: var(--s-3);
 }
-/* Ngày / Tuần / Tháng luôn nằm một hàng (trên điện thoại .seg mặc định xếp dọc) */
-.seg.range-seg {
+/* Ngày / Tuần / Tháng, Trắng / Đen / Cả hai luôn nằm một hàng (trên điện thoại .seg mặc định xếp dọc) */
+.seg.range-seg,
+.rv-view .seg {
   flex-direction: row;
   flex-wrap: nowrap;
+}
+@media (max-width: 767px) {
+  .rv-view .seg-item {
+    border-width: 1px 1px 1px 0;
+  }
+  .rv-view .seg-item:first-child {
+    border-left-width: 1px;
+    border-radius: var(--r-sm) 0 0 var(--r-sm);
+  }
+  .rv-view .seg-item:last-child {
+    border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  }
 }
 
 /* ================= Thanh điều khiển ván (điện thoại, lúc đang đánh) =================
@@ -3436,17 +3453,68 @@ a.btn:hover {
   border-color: var(--danger);
 }
 .pgn-form + .muted,
-.pgn-form + [role='alert'] {
-  margin: var(--s-2) 0 var(--s-5);
+.pgn-form + [role='alert'],
+.pgn-form + [role='alert'] + .muted {
+  margin: var(--s-3) 0 var(--s-6);
   font-size: var(--fs-sm);
 }
+/* Đổi bên đang xem lỗi: ba nút chia đều, đủ cao cho ngón tay */
+.rv-view {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.rv-view > span {
+  flex: none;
+}
+.rv-view .seg {
+  flex: 1;
+}
+.rv-view .seg-item {
+  flex: 1 1 0;
+  min-height: 34px;
+  padding: 0 var(--s-2);
+  justify-content: center;
+  white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  .rv-view .seg-item {
+    min-height: 44px;
+  }
+}
+.rv-result {
+  margin: 0;
+  font-weight: 500;
+}
+.nowrap {
+  white-space: nowrap;
+}
 .rv-again {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+  min-height: 44px;
   margin: var(--s-2) 0;
+}
+/* Từ 1101px đã có nút trên thanh công cụ đầu cột */
+@media (min-width: 1101px) {
+  .rv-again {
+    display: none;
+  }
+}
+/* Nút Dừng không có nền: chữ thẳng lề với dòng phía trên */
+.analysing .setup-go .btn-danger {
+  padding-left: 0;
 }
 .screen-head h1 {
   overflow-wrap: anywhere;
 }
 
+.pgn-form + [role='alert'] {
+  margin-bottom: 0;
+}
 .pgn-form textarea.field {
   height: auto;
   padding: var(--s-2);

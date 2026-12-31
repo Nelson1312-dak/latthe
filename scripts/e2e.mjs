@@ -66,8 +66,16 @@ async function xemLạiVánDài() {
   p.on('pageerror', (e) => lỗiJS.push(`ván dài: ${e.message.slice(0, 140)}`));
   await p.goto(`${GỐC}/#/xem-lai`, { waitUntil: 'networkidle' });
   await p.locator('[name=pgn]').fill('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Nc3 Nxe4 8. O-O Nxc3 9. bxc3 Bxc3 10. Qb3 Bxa1 11. Bxf7+ Kf8 12. Bg5 Ne7 13. Ne5 Bxd4 14. Bg6 d5 15. Qf3+ Bf5 16. Bxf5 Bxe5 17. Be6+ Bf6 18. Bxf6 gxf6');
-  await p.getByRole('button', { name: 'Chấm ván' }).click();
   await p.locator('.rv-focus > p').first().waitFor({ timeout: 60000 });
+  // Sổ nước dài không được kéo cả trang dài theo (chữ ẩn từng thoát khung cuộn), trên máy tính lẫn điện thoại
+  const dư = async () => p.evaluate(() => Math.round(document.documentElement.scrollHeight - Math.max(innerHeight, document.querySelector('.app').getBoundingClientRect().bottom + scrollY)));
+  const dưMáy = await dư();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.waitForTimeout(400);
+  const dưĐiệnThoại = await dư();
+  await p.setViewportSize({ width: 1366, height: 768 });
+  await p.waitForTimeout(400);
+  ghi('xem lại ván dài: cuối trang không có khoảng trống thừa', dưMáy <= 2 && dưĐiệnThoại <= 2, `máy tính ${dưMáy}px, điện thoại ${dưĐiệnThoại}px`);
   // Bấm bằng chuột ở đúng toạ độ: locator.click() tự cuộn cột trước khi bấm, người dùng thì không
   const bấm = async (tên) => {
     const h = await p.locator(`button[title="${tên}"]`).boundingBox();
@@ -113,22 +121,42 @@ async function khách() {
   // Dán ván chess.com: dán hỏng thì báo và giữ chữ, dán đúng thì chấm và nói đúng ai bị phạt
   await p.goto(`${GỐC}/#/xem-lai`);
   await p.locator('[name=pgn]').fill('1. e4 e5 2. Ke5');
-  await p.getByRole('button', { name: 'Chấm ván' }).click();
   const báo = await p.locator('.notice-danger').innerText();
   const giữ = await p.locator('[name=pgn]').inputValue();
   await p.locator('[name=pgn]').fill('[White "an"]\n[Black "<b>binh</b>"]\n[Result "0-1"]\n[Termination "binh won by resignation"]\n\n1. e4 e5 $1 2. Qh5 Nc6 3. Qxe5+ $4 Nxe5 0-1');
-  await p.locator('[name=side]').selectOption('w');
-  await p.getByRole('button', { name: 'Chấm ván' }).click();
+  // Dán là tự chấm, không phải bấm gì
   await p.locator('.move[data-ply="5"]').click({ timeout: 30000 });
   const lời = await p.locator('.rv-focus').innerText();
   const đầu = await p.locator('.play-head').innerText();
   ghi(
     'dán ván chess.com: báo chỗ hỏng, chấm được, nói đúng bên bị phạt',
-    /Nước 2\. Ke5/.test(báo) && giữ.includes('Ke5') && /Bạn thua · đầu hàng/.test(đầu) && /Đối thủ có thể đáp/.test(lời) && (await p.locator('.player-name b').count()) === 0,
+    /Nước 2\. Ke5/.test(báo) && giữ.includes('Ke5') && /Đen thắng · đầu hàng/.test(đầu) && /Đen có thể đáp/.test(lời) && (await p.locator('.player-name b').count()) === 0,
     `${báo} | ${lời.replace(/\s+/g, ' ').slice(0, 160)}`,
   );
+  // Đổi bên đang xem: lỗi, độ chính xác và bàn cờ đều theo bên đó
+  const xem = async (tên) => {
+    await p.locator('.rv-view').getByRole('button', { name: tên }).click();
+    return p.evaluate(() => `${document.querySelectorAll('.rv-chip').length} ${document.querySelector('.rv-acc-main span').textContent.split(' ').pop()} ${document.querySelector('.game-board .player-name').textContent}`);
+  };
+  const trắng = await xem('Trắng');
+  const đenLà = await xem('Đen');
+  ghi('chấm ván: đổi xem lỗi của Trắng, của Đen', trắng === '1 Trắng <b>binh</b>' && đenLà === '0 Đen an', `${trắng} | ${đenLà}`);
+  // Bấm lại tab Chấm ván khi đang ở bảng chấm thì về ô dán
+  await p.locator('.nav-item', { hasText: 'Chấm ván' }).click();
+  await p.locator('[name=pgn]').waitFor();
+  // Ô còn chữ hỏng, dán cả ván mới vào là thay hẳn, hai ván không dính vào nhau
+  const trống = (await p.locator('[name=pgn]').inputValue()) === '';
+  await p.locator('[name=pgn]').fill('1. e4 e5 2. Ke5');
+  await p.locator('[name=pgn]').evaluate((ô) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', '1. d4 d5 2. c4 e6 3. Nc3 Nf6');
+    ô.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await p.locator('.move[data-ply="6"]').waitFor({ timeout: 30000 });
+  const mới = await p.locator('.move[data-ply="1"]').innerText();
+  ghi('chấm ván: dán ván mới thay hẳn ván cũ', trống && /d4/.test(mới), `trống ${trống}, nước đầu ${mới.trim()}`);
   // Điện thoại: chấm xong phải quay lại được ô dán, bằng nút hoặc bằng cách đi vòng qua màn khác
-  await p.getByRole('button', { name: 'Chấm ván khác' }).click();
+  await p.getByRole('button', { name: 'Chấm ván khác' }).click({ timeout: 30000 });
   const lại = await p.locator('[name=pgn]').inputValue();
   await p.goto(`${GỐC}/#/xem-lai?game=999999999`);
   await p.locator('.notice-danger').waitFor();

@@ -151,6 +151,8 @@ export function reviewProgress(report: Report | null): string {
 export interface PanelView {
   /** Bên của người chơi; null là hai người một máy (chấm cả hai bên). */
   me: Side | null;
+  /** Đang xem lỗi của bên nào; null là cả hai. Không ghi thì bảng tự nhớ theo từng ván (pickReviewView). */
+  view?: Side | null;
   /** Tên đối thủ ("Máy cấp 3", tên người chơi online). */
   opponent: string;
   /** Nước đang xem trên bàn cờ (0 là thế cờ đầu). */
@@ -180,12 +182,12 @@ function betterLine(m: ReviewedMove): string {
 }
 
 /** Thẻ nước đang xem: xếp loại, vì sao, nên đi gì, thế cờ đổi ra sao. */
-function focusCard(m: ReviewedMove | null, me: Side | null, meName?: string, reply?: ReviewedMove['best'][number]): string {
+function focusCard(m: ReviewedMove | null, me: Side | null, meName?: string, reply?: ReviewedMove['best'][number], view: Side | null = me): string {
   if (!m) return `<p class="rv-why">Thế cờ đầu ván.</p>`;
   const bad = BAD_MOVES.includes(m.cls);
   const gọi = (s: Side) => (!me ? (s === 'w' ? 'Trắng' : 'Đen') : s === me ? (meName ?? 'bạn') : 'đối thủ');
   const kia: Side = m.side === 'w' ? 'b' : 'w';
-  const vìSao = () => moveText(swapRoles(whyText(factsForMove(m, reply), { tip: m.side === me }), gọi(m.side), gọi(kia)));
+  const vìSao = () => moveText(swapRoles(whyText(factsForMove(m, reply), { tip: m.side === (me ?? view) }), gọi(m.side), gọi(kia)));
   // Nước đáp lại mạnh nhất: thấy đối thủ làm gì được mới hiểu vì sao nước vừa đi hỏng
   const phạt =
     reply && (m.cls === 'mistake' || m.cls === 'blunder')
@@ -203,17 +205,45 @@ function focusCard(m: ReviewedMove | null, me: Side | null, meName?: string, rep
     ${bad && trước !== sau ? `<p class="rv-shift">Thế cờ của ${gọi(m.side)}: ${trước} → <b>${sau}</b></p>` : ''}`;
 }
 
+/** Bên đang xem của từng bảng chấm hiện ngay sau ván (màn Chấm ván tự giữ lấy). */
+const viewOf = new WeakMap<ReviewResult, Side | null>();
+let đangHiện: ReviewResult | null = null;
+
+export function pickReviewView(view: Side | null): void {
+  if (đangHiện) viewOf.set(đangHiện, view);
+}
+
+/** Vẽ lại màn làm mất tiêu điểm: trả bàn phím về đúng nút vừa bấm. */
+export function focusReviewView(): void {
+  document.querySelector<HTMLElement>('.rv-view .is-active')?.focus({ preventScroll: true });
+}
+
+/** Hàng nút đổi bên đang xem lỗi. */
+function viewPicker(view: Side | null): string {
+  const nút = (v: Side | null, nhãn: string) =>
+    `<button class="seg-item${v === view ? ' is-active' : ''}" data-review-view="${v ?? ''}" aria-pressed="${v === view}">${nhãn}</button>`;
+  return `<div class="rv-view"><span id="rv-view-label">Xem lỗi của</span>
+    <div class="seg" role="group" aria-labelledby="rv-view-label">${nút('w', 'Trắng')}${nút('b', 'Đen')}${nút(null, 'Cả hai')}</div></div>`;
+}
+
 /**
  * Khối xem lại ván ở cột phải. Mọi thứ bấm được mang `data-report-ply` (nước
  * cần nhảy tới); màn hình chứa nó tự lo việc đổi thế cờ trên bàn.
  */
 export function reviewPanel(r: ReviewResult, v: PanelView): string {
   const me = v.me;
-  const accMe = me === 'b' ? r.accuracy.b : r.accuracy.w;
-  const accOpp = me === 'b' ? r.accuracy.w : r.accuracy.b;
-  const tênOpp = (me ? v.opponent : 'Đen').replace(/[<>&"]/g, '');
+  const view = v.view !== undefined ? v.view : viewOf.has(r) ? viewOf.get(r)! : me;
+  đangHiện = r;
+  // Số to là của bên đang xem; xem cả hai thì của mình, không có mình thì của Trắng
+  const chính: Side = view ?? me ?? 'w';
+  const phụ: Side = chính === 'w' ? 'b' : 'w';
+  const tên = (s: Side) => (!me ? (s === 'w' ? 'Trắng' : 'Đen') : s === me ? (v.meName ?? 'bạn') : v.opponent).replace(/[<>&"]/g, '');
 
-  const moments = momentsOf(r, me);
+  // Xem cả hai bên của ván không có "mình": hai con số ngang hàng nhau
+  const ngang = !view && !me;
+  const hoa = (x: string) => x[0].toUpperCase() + x.slice(1);
+
+  const moments = momentsOf(r, view);
   const idx = moments.findIndex((m) => m.ply === v.ply);
   // Một nút chữ "Tiếp" (như "Next" ở Game Review của chess.com), không phải cặp ‹ ›:
   // ngay dưới đã có thanh ◁ ▷ của sổ nước, hai bộ mũi tên giống nhau đứng gần nhau
@@ -226,13 +256,12 @@ export function reviewPanel(r: ReviewResult, v: PanelView): string {
   const current = v.ply > 0 ? (r.moves[v.ply - 1] ?? null) : null;
 
   return `<section class="rv">
-    <div class="rv-acc">
-      <div class="rv-acc-main"><b class="mono">${accMe.toFixed(1)}</b><span>độ chính xác của ${
-        me ? (v.meName ?? 'bạn').replace(/[<>&"]/g, '') : 'Trắng'
-      }</span></div>
-      <div class="rv-acc-opp"><b class="mono">${accOpp.toFixed(1)}</b><span>${tênOpp}</span></div>
+    ${viewPicker(view)}
+    <div class="rv-acc${ngang ? ' is-even' : ''}">
+      <div class="rv-acc-main"><b class="mono">${r.accuracy[chính].toFixed(1)}</b><span>độ chính xác của ${tên(chính)}</span></div>
+      <div class="rv-acc-opp"><b class="mono">${r.accuracy[phụ].toFixed(1)}</b><span>${hoa(tên(phụ))}</span></div>
     </div>
-    ${evalGraph(r, v.ply, me)}
+    ${evalGraph(r, v.ply, view)}
 
     <div class="rv-focus">
       <div class="rv-focus-head">
@@ -241,7 +270,9 @@ export function reviewPanel(r: ReviewResult, v: PanelView): string {
             ? idx >= 0
               ? `Khoảnh khắc ${idx + 1}/${moments.length}`
               : `${moments.length} khoảnh khắc đáng xem`
-            : 'Không có nước hỏng đáng kể'
+            : view
+              ? `${view === 'w' ? 'Trắng' : 'Đen'} không có nước hỏng đáng kể`
+              : 'Không có nước hỏng đáng kể'
         }</span>
         ${tiếp}
       </div>
@@ -256,7 +287,7 @@ export function reviewPanel(r: ReviewResult, v: PanelView): string {
               .join('')}</div>`
           : ''
       }
-      ${focusCard(current, me, v.meName?.replace(/[<>&"]/g, ''), current ? r.moves[current.ply]?.best[0] : undefined)}
+      ${focusCard(current, me, v.meName?.replace(/[<>&"]/g, ''), current ? r.moves[current.ply]?.best[0] : undefined, view)}
     </div>
     ${
       v.coach

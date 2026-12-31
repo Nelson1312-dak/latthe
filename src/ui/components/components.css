@@ -412,6 +412,8 @@
 
 /* ---------------- Sổ nước đi ---------------- */
 .move-list {
+  /* Chữ ẩn cho trình đọc (.sr) là absolute: không có mốc ở đây thì nó thoát khung cuộn, kéo cả trang dài ra */
+  position: relative;
   overflow-y: auto;
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;

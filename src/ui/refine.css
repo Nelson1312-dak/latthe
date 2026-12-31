@@ -590,15 +590,19 @@ a {
     display: none;
   }
 }
-/* Điện thoại: tài khoản đã có ở thanh dưới, header không lặp lại */
+/* Điện thoại: thanh dưới dành cho năm mục chính, tài khoản nằm trên header kèm chữ */
 @media (max-width: 767px) {
-  .site-right .top-link[href='#/tai-khoan'] {
-    display: none;
+  .site-right .top-link[href='#/tai-khoan'] span {
+    display: inline;
   }
 }
 
 /* ---- 29. Thanh người chơi: mặt máy là con Mã trên nền ô tối, mình là chữ cái đầu ---- */
 .player-face.is-bot {
+  background: var(--face-dark);
+}
+/* Quân Vua đứng trên nền ô cờ, không thì Vua đen chìm mất ở giao diện tối */
+.player-face:has(> .face-piece) {
   background: var(--face-dark);
 }
 .face-letter {

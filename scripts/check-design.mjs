@@ -55,6 +55,15 @@ for (const f of [...sourceFiles('src'), ...sourceFiles('shared')]) {
   }
 }
 
+// var(--x) chưa khai báo ở đâu cả: trình duyệt bỏ cả dòng, khoảng cách thành 0 mà không báo gì
+{
+  const css = sourceFiles('src').map((f) => [f, readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')]);
+  const có = new Set(css.flatMap(([, t]) => [...t.matchAll(/(--[\w-]+)['"]?\s*[:,]/g)].map((m) => m[1])));
+  for (const [f, t] of css) {
+    for (const m of t.matchAll(/var\((--[\w-]+)\)/g)) if (!có.has(m[1])) fail(f, `dùng ${m[1]} nhưng chưa khai báo ở đâu`);
+  }
+}
+
 // Thanh điều hướng phải dùng icon đặc hình cờ (nav-*), không dùng icon nét mảnh
 {
   const main = readFileSync('src/main.ts', 'utf8');
@@ -288,6 +297,18 @@ if (process.env.CHECK_NO_API !== '1') {
     console.log('(Không đăng nhập giả được — bỏ qua lượt màn đã đăng nhập; cần server chạy với AUTH_DEV=1)');
   }
   await ctx.close();
+}
+// Máy tính bảng: mục nào trên thanh điều hướng cũng phải đọc được tên, không chỉ có biểu tượng, và không tràn
+for (const width of [768, 820, 1024]) {
+  const page = await browser.newPage({ viewport: { width, height: 1100 } });
+  await page.goto(`${BASE}/#/xem-lai`, { waitUntil: 'networkidle' });
+  const hỏng = await page.evaluate(() => {
+    const nav = document.querySelector('.top-nav');
+    const mục = [...nav.querySelectorAll('.top-link')].filter((a) => !a.querySelector('span')?.getClientRects().length).map((a) => a.title);
+    return [...mục.map((t) => `mục "${t}" chỉ có biểu tượng`), ...(nav.scrollWidth > nav.clientWidth + 1 ? ['thanh điều hướng không đủ chỗ'] : [])];
+  });
+  for (const h of hỏng) fail(`thanh trên ở ${width}px`, h);
+  await page.close();
 }
 // Mở từ Zalo: lời chỉ cách sang trình duyệt phải có mặt và không dính vào nút Google (bản build
 // lúc deploy không có API thì không có chỗ đăng nhập để kiểm)

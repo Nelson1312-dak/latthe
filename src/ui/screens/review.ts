@@ -10,7 +10,7 @@ import { END_TEXT, Game, outcomeText, type EndReason, type Outcome, type Side } 
 import { material, type Square } from '../../../shared/fen.ts';
 import { repairMateEnd, reviewGame, ReviewCancelled, type ReviewResult } from '../../analysis/review.ts';
 import { cachedAnalyser, REVIEW_PV } from '../../analysis/precompute.ts';
-import { readGame } from '../../analysis/pgnImport.ts';
+import { readGame, type ImportedGame } from '../../analysis/pgnImport.ts';
 import { loadOpenings } from '../../analysis/openings.ts';
 import { openingNameVi } from '../../analysis/openingNames.ts';
 import { auth } from '../../app/session.ts';
@@ -18,8 +18,8 @@ import { levelRating } from '../../engine/levels.ts';
 import { routeQuery } from '../../app/route.ts';
 import { recentGames, type GameRow } from '../../app/games.ts';
 import { fetchGame, saveReview } from '../../app/reviews.ts';
-import { boardMarks, momentsOf, reviewPanel } from '../report.ts';
-import { button, esc, iconButton, moveList, notice, playerStrip, rule, sheet, sideGlyph, toolbar } from '../components/index.ts';
+import { boardMarks, focusReviewView, momentsOf, reviewPanel } from '../report.ts';
+import { button, esc, figurine, iconButton, moveList, notice, playerStrip, rule, sheet, sideGlyph, toolbar } from '../components/index.ts';
 
 type Phase = 'pick' | 'loading' | 'analysing' | 'done' | 'error';
 
@@ -30,6 +30,8 @@ interface State {
   pgn: string;
   /** Bên của người chơi. null là hai người cùng máy — soi lỗi cả hai bên. */
   playerSide: Side | null;
+  /** Đang xem lỗi của bên nào; null là cả hai. */
+  view: Side | null;
   /** "Với Máy cấp 5", "Với Nam", "Hai người một máy". */
   title: string;
   /** "Bạn thắng · chiếu hết". */
@@ -49,6 +51,10 @@ interface State {
   ratings: Partial<Record<Side, number | string>>;
   /** Đang xem ván người khác chia sẻ qua link. */
   shared: boolean;
+  /** Lưu ý khi đọc ván dán vào (chỉ đọc được một phần, có nước phải đoán). */
+  note: string;
+  /** Những nước máy đoán mà chưa chắc. */
+  unsure: ImportedGame['unsure'];
 }
 
 const state: State = {
@@ -56,6 +62,7 @@ const state: State = {
   gameId: null,
   pgn: '',
   playerSide: 'w',
+  view: 'w',
   title: '',
   result: '',
   opponent: null,
@@ -68,6 +75,8 @@ const state: State = {
   names: null,
   ratings: {},
   shared: false,
+  note: '',
+  unsure: [],
 };
 
 let cancelRequested = false;
@@ -104,9 +113,18 @@ export function review(): string {
 
 function shell(body: string): string {
   return `<div class="screen screen-narrow">
-    <div class="screen-head"><h1>${esc(state.title || 'Ván đã chơi')}</h1><span class="head-meta">${state.result}</span></div>
+    <div class="screen-head"><h1>${esc(state.title || 'Chấm ván')}</h1><span class="head-meta">${state.result}</span></div>
     ${body}
   </div>`;
+}
+
+/** Lưu ý khi đọc ván dán vào, kèm những nước còn phải đoán. */
+function readNote(): string {
+  if (!state.note) return '';
+  const nước = state.unsure.slice(0, 4).map((u) => `<span class="nowrap">${u.no} ${figurine(u.san, u.side)}</span>`);
+  return `<p class="notice notice-info"><span>${esc(state.note)}${
+    nước.length ? ` Chưa chắc: ${nước.join(', ')}${state.unsure.length > 4 ? '…' : '.'}` : ''
+  }</span></p>`;
 }
 
 function progressBlock(): string {
@@ -114,6 +132,7 @@ function progressBlock(): string {
   const pct = total ? Math.round((done / total) * 100) : 0;
   return `<div class="analysing">
     <p class="prose">Đang chấm ván này…</p>
+    ${readNote()}
     <div class="progress"><span style="width:${pct}%"></span></div>
     <p class="head-meta"><span class="mono">${done}/${total}</span> thế cờ · ${pct}%</p>
     <div class="setup-go">${button({ label: 'Dừng', kind: 'danger', icon: 'close' })}</div>
@@ -138,11 +157,10 @@ function pickScreen(): string {
 
   return `<div class="screen screen-narrow">
     <div class="screen-head">
-      <h1>Ván đã chơi</h1>
-      <span class="head-meta">${state.games.length ? `${state.games.length} ván` : ''}</span>
+      <h1>Chấm ván</h1>
     </div>
     ${pasteForm()}
-    ${rule('Ván trên Lật Cờ')}
+    ${rule('Ván trên Lật Cờ', state.games.length ? `<span class="head-meta">${state.games.length} ván</span>` : '')}
     ${
       !auth.user
         ? notice('Đăng nhập để lưu ván và xem lại bất cứ lúc nào.', 'locked', 'user')
@@ -155,60 +173,111 @@ function pickScreen(): string {
 
 /* ---------------- Dán ván từ chess.com, Lichess ---------------- */
 
-let dán = { pgn: '', side: '', error: '' };
+let dán = { pgn: '', error: '' };
+
+const ôDán = () => document.querySelector<HTMLTextAreaElement>('[data-pgn-form] [name=pgn]');
 
 function pasteForm(): string {
   // Danh sách ván tải xong sẽ vẽ lại màn: giữ chữ đang gõ dở trong ô
-  const ô = document.querySelector<HTMLFormElement>('[data-pgn-form]');
-  if (ô) dán = { ...dán, ...readForm(ô) };
-  const chọn = (v: string, nhãn: string) => `<option value="${v}"${dán.side === v ? ' selected' : ''}>${nhãn}</option>`;
-  return `${rule('Chấm ván từ chess.com, Lichess')}
+  const ô = ôDán();
+  if (ô) dán.pgn = ô.value;
+  return `${rule('Ván từ chess.com, Lichess')}
     <form class="class-form pgn-form" data-pgn-form>
-      <label class="pgn-text">Dán ván vào đây (PGN)
-        <textarea class="field mono" name="pgn" rows="5"${dán.error ? ' aria-invalid="true"' : ''} spellcheck="false" autocomplete="off" placeholder="1. e4 e5 2. Nf3 Nc6 …">${esc(dán.pgn)}</textarea>
-        <small>Mở ván trên chess.com, bấm Share (Chia sẻ), chép hết phần PGN. Lichess: mở ván, vào Share &amp; export.</small>
-      </label>
-      <label>Bạn là bên nào
-        <select class="field" name="side">${chọn('', 'Chấm cả hai bên')}${chọn('w', 'Quân Trắng')}${chọn('b', 'Quân Đen')}</select>
+      <label class="pgn-text">Dán ván vào đây, máy tự lọc nước đi rồi chấm luôn
+        <textarea class="field mono" name="pgn" rows="4" spellcheck="false" autocomplete="off"${dán.error ? ' aria-invalid="true"' : ''} placeholder="1. e4 e5 2. Nf3 Nc6 …">${esc(dán.pgn)}</textarea>
       </label>
       <button class="btn btn-primary" type="submit"><span>Chấm ván</span></button>
     </form>
-    ${dán.error ? `<div role="alert">${notice(dán.error, 'danger')}</div>` : '<p class="muted">Máy bạn tự chấm, miễn phí. Ván dán vào không được lưu lại.</p>'}`;
+    ${dán.error ? `<div role="alert">${notice(dán.error, 'danger')}</div>` : ''}
+    <p class="muted">Lấy ván: mở ván trên chess.com, bấm Share (Chia sẻ), chép phần PGN. Máy bạn tự chấm, miễn phí, ván không được lưu lại.</p>`;
 }
 
-function readForm(f: HTMLFormElement): { pgn: string; side: string } {
-  const d = new FormData(f);
-  return { pgn: String(d.get('pgn') ?? ''), side: String(d.get('side') ?? '') };
+/** Tên bên được xem lần gần nhất: lần sau dán ván có tên đó thì mở sẵn đúng bên. Chỉ nằm trên máy này. */
+const BÊN = 'cham-van-xem-ten';
+
+function rememberView(): void {
+  if (!state.names || state.shared || !state.view) return;
+  try {
+    localStorage.setItem(BÊN, state.names[state.view]);
+  } catch {
+    /* chế độ riêng tư: không nhớ được */
+  }
+}
+
+function rememberedView(names: { w: string; b: string }): Side | null {
+  let tên: string | null = null;
+  try {
+    tên = localStorage.getItem(BÊN);
+  } catch {
+    /* như trên */
+  }
+  if (!tên || tên === 'Trắng' || tên === 'Đen') return null;
+  return names.w === tên ? 'w' : names.b === tên ? 'b' : null;
+}
+
+/** Dán nguyên một ván: thay hẳn chữ cũ trong ô, không để hai ván dính vào nhau. Dán một mẩu thì để trình duyệt chèn. */
+export function handleReviewPaste(e: ClipboardEvent, rerender: () => void): void {
+  if (!(e.target as HTMLElement).matches?.('[data-pgn-form] [name=pgn]')) return;
+  const chữ = e.clipboardData?.getData('text/plain') ?? '';
+  if (chữ.trim().length < 12) return;
+  try {
+    readGame(chữ);
+  } catch {
+    return;
+  }
+  e.preventDefault();
+  dán.pgn = chữ;
+  startPasted(rerender);
+}
+
+/** Chữ trong ô vừa dài ra một mạch là vừa dán (bàn phím điện thoại dán không phải lúc nào cũng có sự kiện paste). */
+export function handleReviewInput(e: Event, rerender: () => void): void {
+  const ô = e.target as HTMLTextAreaElement;
+  if (!ô.matches('[data-pgn-form] [name=pgn]')) return;
+  const dàiHơn = ô.value.length - dán.pgn.length;
+  dán.pgn = ô.value;
+  const vừaDán = /^insertFrom(Paste|Drop)/.test((e as InputEvent).inputType ?? '');
+  if (dàiHơn >= 12 || (vừaDán && ô.value.length >= 12)) startPasted(rerender);
 }
 
 export function handleReviewSubmit(f: HTMLFormElement, rerender: () => void): void {
-  dán = { ...readForm(f), error: '' };
+  dán.pgn = String(new FormData(f).get('pgn') ?? '');
+  startPasted(rerender);
+}
+
+function startPasted(rerender: () => void): void {
+  dán.error = '';
   try {
     const g = readGame(dán.pgn);
-    const me = dán.side === 'w' || dán.side === 'b' ? dán.side : null;
+    // Ô chỉ còn nước đi, để thấy máy đã đọc ra gì
+    dán.pgn = g.pgn.replace(/^\s*\[.*\]\s*$/gm, '').trim();
+    const view = rememberedView(g.names);
     Object.assign(state, {
       gameId: null,
       pgn: g.pgn,
-      playerSide: me,
-      orientation: me ?? 'w',
+      playerSide: null,
+      view,
+      orientation: view ?? 'w',
       opponent: null,
       names: g.names,
       ratings: g.ratings,
       shared: false,
-      title: `${g.names.w} – ${g.names.b}`,
+      note: g.note,
+      unsure: g.unsure,
+      title: g.names.w === 'Trắng' && g.names.b === 'Đen' ? `Ván dán vào · ${Math.ceil(g.plies / 2)} nước` : `${g.names.w} – ${g.names.b}`,
       result: !g.winner
         ? ''
         : g.reason
-          ? resultFor({ winner: g.winner, reason: g.reason }, me)
+          ? outcomeText({ winner: g.winner, reason: g.reason })
           : g.winner === 'draw'
             ? 'Hòa'
-            : me
-              ? g.winner === me ? 'Bạn thắng' : 'Bạn thua'
-              : `${sideName(g.winner)} thắng`,
+            : `${sideName(g.winner)} thắng`,
     });
     void runReview(rerender);
   } catch (err) {
     dán.error = (err as Error).message;
+    const ô = ôDán();
+    if (ô) ô.value = dán.pgn;
     rerender();
   }
 }
@@ -257,9 +326,9 @@ function resultScreen(r: ReviewResult): string {
   return `<div class="screen">
     <div class="screen-head play-head">
       <h1>${esc(state.title)}</h1>
-      <span class="head-meta">${state.result}</span>
+      <span class="head-meta">${state.result || esc(state.title)}</span>
       ${toolbar([
-        ...(state.shared ? [] : [iconButton('review', 'Ván đã chơi')]),
+        ...(state.shared ? [] : [iconButton('f-history', 'Chấm ván khác')]),
         iconButton('flip', 'Lật bàn cờ'),
       ])}
     </div>
@@ -288,14 +357,17 @@ function resultScreen(r: ReviewResult): string {
             : ''
         }
         ${sheet(
+          state.result ? `<p class="rv-result only-narrow">${state.result}</p>` : '',
+          readNote(),
           reviewPanel(r, {
             me,
+            view: state.view,
             opponent: tên(opp),
             ply,
             meName: state.shared && me ? tên(me) : undefined,
           }),
           // Điện thoại không có thanh công cụ phía trên: đây là đường quay lại duy nhất
-          state.shared ? '' : `<button class="link-btn rv-again" type="button"><span>Chấm ván khác</span></button>`,
+          state.shared ? '' : `<button class="btn btn-secondary rv-again" type="button"><span>Chấm ván khác</span></button>`,
           r.opening ? `<p class="opening-line"><span class="mono">${esc(r.opening.eco)}</span> <span title="${esc(r.opening.name)}">${esc(openingNameVi(r.opening.name))}</span></p>` : '',
           moveList(
             r.moves.map((m) => ({ san: m.san, cls: m.cls })),
@@ -338,7 +410,7 @@ async function runReview(rerender: () => void): Promise<void> {
       cancelled: () => cancelRequested,
     });
     state.review = result;
-    state.ply = firstPly(result, state.playerSide);
+    state.ply = firstPly(result, state.view);
     state.phase = 'done';
     if (state.gameId) await saveReview(state.gameId, result);
     rerender();
@@ -359,12 +431,19 @@ function backToPick(): void {
   state.gameId = null;
   state.title = '';
   state.result = '';
+  state.note = '';
+  state.unsure = [];
+  dán.pgn = '';
   if (location.hash !== '#/xem-lai') location.hash = '#/xem-lai';
 }
 
-/** Từ màn khác bấm vào "Ván đã chơi" (không chỉ đích danh ván nào): về danh sách, không về bảng chấm cũ. */
-export function enterReview(): void {
-  if (!routeQuery().get('game') && (state.phase === 'done' || state.phase === 'error')) backToPick();
+/**
+ * Địa chỉ không chỉ đích danh ván nào mà đang mở bảng chấm: từ màn khác sang, hoặc bấm quay lại
+ * từ một ván đã lưu, thì về màn chọn ván, không kẹt ở bảng chấm cũ.
+ */
+export function enterReview(fresh: boolean): void {
+  if (routeQuery().get('game') || (state.phase !== 'done' && state.phase !== 'error')) return;
+  if (fresh || state.gameId) backToPick();
 }
 
 /** Vào màn: tới thẳng một ván qua địa chỉ (#/xem-lai?game=N), hoặc nạp danh sách. */
@@ -390,6 +469,8 @@ export function openGame(id: number, rerender: () => void, ply?: number): void {
   state.names = null;
   state.ratings = {};
   state.shared = false;
+  state.note = '';
+  state.unsure = [];
   state.gameId = id;
   state.title = '';
   state.result = '';
@@ -405,6 +486,7 @@ export function openGame(id: number, rerender: () => void, ply?: number): void {
     state.pgn = g.pgn;
     // Ván hai người thì không có "bên của mình": soi lỗi cả hai bên
     state.playerSide = g.mode === 'human' ? null : g.playerSide;
+    state.view = state.playerSide;
     state.orientation = g.playerSide;
     state.opponent =
       g.mode === 'bot' ? `Máy cấp ${g.level ?? '?'}` : g.mode === 'online' ? (g.opponentName ?? null) : null;
@@ -423,7 +505,7 @@ export function openGame(id: number, rerender: () => void, ply?: number): void {
     if (data.review) {
       // Đã chấm rồi thì mở ra ngay, không chấm lại
       state.review = data.review && repairMateEnd(data.review);
-      state.ply = ply && ply <= data.review.moves.length ? ply : firstPly(data.review, state.playerSide);
+      state.ply = ply && ply <= data.review.moves.length ? ply : firstPly(data.review, state.view);
       state.phase = 'done';
       void loadOpenings().then(rerender);
       rerender();
@@ -434,6 +516,24 @@ export function openGame(id: number, rerender: () => void, ply?: number): void {
 }
 
 export function handleReviewClick(target: HTMLElement, rerender: () => void): boolean {
+  // Bấm lại tab "Chấm ván" khi đang xem một ván: địa chỉ không đổi nên trình duyệt không báo gì
+  if (target.closest('a[href="#/xem-lai"]')) {
+    if (state.phase === 'done' || state.phase === 'error') backToPick();
+    rerender();
+    return true;
+  }
+
+  const v = target.closest<HTMLElement>('[data-review-view]');
+  if (v && state.review) {
+    state.view = (v.dataset.reviewView || null) as Side | null;
+    if (state.view) state.orientation = state.view;
+    state.ply = firstPly(state.review, state.view);
+    rememberView();
+    rerender();
+    focusReviewView();
+    return true;
+  }
+
   const pick = target.closest<HTMLElement>('[data-game]');
   if (pick) {
     location.hash = `#/xem-lai?game=${pick.dataset.game}`;
@@ -457,11 +557,7 @@ export function handleReviewClick(target: HTMLElement, rerender: () => void): bo
       cancelRequested = true;
     },
     'Thử lại': () => void runReview(rerender),
-    'Ván đã chơi': backToPick,
-    'Chấm ván khác': () => {
-      dán.pgn = '';
-      backToPick();
-    },
+    'Chấm ván khác': backToPick,
     'Lật bàn cờ': () => {
       state.orientation = state.orientation === 'w' ? 'b' : 'w';
     },
@@ -505,6 +601,9 @@ export function openReviewResult(o: {
   state.gameId = o.gameId;
   state.pgn = o.pgn;
   state.playerSide = o.playerSide;
+  state.view = o.playerSide;
+  state.note = '';
+  state.unsure = [];
   state.orientation = o.playerSide ?? 'w';
   const [title, ...rest] = o.label.split(' · ');
   state.title = title;

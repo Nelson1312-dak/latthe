@@ -70,7 +70,7 @@ Thêm sau đợt rà soát 18/11/2026 (`src/ui/refine.css`, nạp sau cùng), c�
 - Nhiều kiểu "đang chọn". Chỉ một kiểu: nền `--bg-3`, chữ `--text-1`, vạch 2px `--text-1` ở đáy. Nhóm lựa chọn
   (độ khó 1–8, bên cầm quân) là một khối liền có viền chung, không phải các ô rời.
 - Icon nét mảnh kiểu bộ dựng sẵn ở thanh điều hướng. Điều hướng dùng icon đặc, hình của cờ (`nav-*` trong
-  `src/ui/icons.ts`: Tốt, mảnh ghép, mũ tốt nghiệp, bóng thoại); icon nét chỉ còn ở nút nhỏ trên thanh công cụ.
+  `src/ui/icons.ts`: Tốt, biên bản có dấu kiểm, mảnh ghép, mũ tốt nghiệp, bóng thoại); icon nét chỉ còn ở nút nhỏ trên thanh công cụ.
 - Thẻ người chơi giống dữ liệu giả: hai ô xám y hệt, không Elo. Có Elo cạnh tên, quân đã ăn cùng hàng; máy là
   con Mã trên nền ô tối, mình là chữ cái đầu (khi không có ảnh).
 - Dải ô màu "nhịp ván" tự chế. Màn xem lại dùng biểu đồ đánh giá như mọi trang cờ.
@@ -117,7 +117,7 @@ chess.com. Header ngang cũ ăn mất 56px chiều cao — đúng phần bàn c�
 │ ♞ Lật Cờ │                                                   │
 │          │      ♚ Máy cấp 3            ┌──────────────────┐  │
 │ ▷ Chơi   │      ┌────────────────┐     │ tiêu đề + nút    │  │
-│ ↗ Xem lại│      │                │     ├──────────────────┤  │
+│ ☑ Chấm   │      │                │     ├──────────────────┤  │
 │ ▤ Ôn tập │      │    BÀN CỜ      │     │ một tấm thẻ liền │  │
 │ ▥ Học    │      │                │     │ (nước đi, gợi ý, │  │
 │ ⚇ Đấu    │      └────────────────┘     │  cấu hình ván)   │  │
@@ -176,7 +176,7 @@ chess.com. Header ngang cũ ăn mất 56px chiều cao — đúng phần bàn c�
 │ │ Huấn luyện viên   │ │
 │ └───────────────────┘ │
 ├───────────────────────┤
-│ Chơi  Ôn  Học  Bạn    │  nav dưới
+│ Chơi Chấm Ôn Học HLV  │  nav dưới (tài khoản ở header)
 └───────────────────────┘
 ```
 
@@ -189,8 +189,10 @@ Máy tính bảng (768–1100px): như desktop nhưng các mục trên header ch
   thời gian (3+2 Chớp, 5+0 Nhanh, 10+0 Vừa, 15+10 Thong thả), Tìm trận, mã mời;
   chưa đăng nhập thì nút Google nằm ngay đó. Ghép được là bàn cờ thành ván online.
   Đang dở ván online thì tab Chơi luôn hiện ván đó.
-- **Xem lại** không còn là tab: chấm ván hiện ngay khi hết ván; danh sách ván cũ ở
-  Hồ sơ → Ván đã chơi. Màn `#/xem-lai` vẫn còn, vào từ "Xem lại chi tiết" hoặc Hồ sơ.
+- **Chấm ván** (`#/xem-lai`) là tab thứ hai, cạnh Chơi (người dùng yêu cầu 31/12/2026; trước đó nó
+  nằm khuất trong Hồ sơ). Trên cùng là ô dán ván từ chess.com, Lichess; dưới là ván đã chơi trên
+  Lật Cờ. Ván vừa đánh xong vẫn chấm ngay tại bàn cờ, không bắt sang tab này.
+- Điện thoại: thanh dưới đúng năm mục, tài khoản nằm trên header (biểu tượng kèm chữ).
 - **Đấu** không còn là tab; link cũ `#/ban` tự chuyển về Chơi, chế độ Với người.
 
 ### Đấu với AI khi chưa có người (server/live/bots.ts)
@@ -476,8 +478,17 @@ Bảng xem lại (`src/ui/report.ts`), từ trên xuống — ít chữ, một c
   Đen là điểm theo Trắng, người mới đọc ngược).
 - Không biểu đồ, không bảng đếm 7 loại, không nút "Nước hỏng trước/sau" to.
 
-Ván đã lưu (Hồ sơ → Ván đã chơi, `#/xem-lai?game=N`) và ván được chia sẻ mở đúng
+Ván đã lưu (tab Chấm ván hoặc Hồ sơ, `#/xem-lai?game=N`) và ván được chia sẻ mở đúng
 bố cục này: bàn cờ trái, bảng xem lại + sổ nước + nút tua phải.
+
+**Xem lỗi của: Trắng | Đen | Cả hai** nằm đầu mọi bảng chấm. Đổi bên là đổi khoảnh khắc, độ chính
+xác và (ở tab Chấm ván) xoay bàn cờ về bên đó. Mặc định: bên của người chơi; ván dán vào thì cả hai,
+lần sau tự mở đúng bên của tên đã chọn (nhớ trong localStorage, không gửi đi đâu).
+
+**Dán ván** (`src/analysis/pgnImport.ts`): dán là chấm luôn, không hỏi gì thêm. Máy tự nhặt nước đi
+từ bất cứ thứ gì được dán (PGN, danh sách nước kèm giờ, lẫn lời nhắn, chép theo cột, sai thứ tự). Hỏng
+giữa chừng thì chấm phần đọc được và nói hỏng ở nước nào; mất hình quân thì đoán và **nói rõ là đoán**.
+Không bao giờ bắt người dùng tự sửa cho đúng kiểu khi máy đọc được.
 
 "Bỏ lỡ" chỉ khi bỏ chiếu hết mà **không còn thắng chắc** (cơ hội thắng < 0,9).
 Bỏ chiếu hết mà vẫn hơn cả Hậu chỉ là thắng chậm hơn, không phạt.
@@ -662,6 +673,8 @@ Mỗi component có đủ trạng thái (thường, hover, nhấn, focus, vô hi
 - Tương phản chữ dưới 4.5:1 (hoặc 3:1 cho chữ lớn) ở **cả hai** giao diện, trên **cả sáu** màn hình.
 - Vùng bấm thấp hơn 44px ở cỡ điện thoại.
 - Trang tràn ngang ở cỡ điện thoại.
+- `var(--x)` chưa khai báo (trình duyệt bỏ cả dòng, khoảng cách thành 0 mà không báo).
+- Mục trên thanh điều hướng ở 768–1024px chỉ có biểu tượng, không có chữ.
 - Lỗi console.
 
 Vài token đã phải đổi để qua được phần tương phản: `--text-3`, `--danger`, `--cls-blunder`,

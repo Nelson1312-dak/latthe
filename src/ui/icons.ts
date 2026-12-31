@@ -43,6 +43,8 @@ const PATHS = {
   // Thanh điều hướng: icon ĐẶC, hình của cờ (như chess.com, Lichess), không phải
   // nét mảnh kiểu bộ icon dựng sẵn. Màu vẫn theo currentColor.
   'nav-play': '<path fill="currentColor" stroke="none" d="M12 2.5a3.2 3.2 0 0 0-2.1 5.6C8.6 8.8 7.8 9.9 7.8 11h2c-.2 2.6-1.4 4.6-3 6v1.5h10.4V17c-1.6-1.4-2.8-3.4-3-6h2c0-1.1-.8-2.2-2.1-2.9A3.2 3.2 0 0 0 12 2.5Z"/><path fill="currentColor" stroke="none" d="M5.5 19.5h13v2h-13Z"/>',
+  // Biên bản ván cờ đã chấm: tờ giấy gấp góc, hai dòng nước đi và dấu chấm bài khoét thủng
+  'nav-review': '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M6 2h8.2L20 7.8V20.5A1.5 1.5 0 0 1 18.5 22h-13A1.5 1.5 0 0 1 4 20.5v-17A1.5 1.5 0 0 1 5.5 2ZM7 6.2h5v1.9H7ZM7 10h7v1.9H7ZM7.4 16.6l3.2 3.1 6.2-6-1.4-1.4-4.8 4.6-1.8-1.7Z"/>',
   'nav-puzzle': '<path fill="currentColor" stroke="none" d="M4.5 6H8a2.2 2.2 0 1 1 4.4 0H18v4.5a2.2 2.2 0 1 1 0 4.4v4.6h-5.6a2.2 2.2 0 1 0-4.4 0H4.5V15a2.2 2.2 0 1 0 0-4.4Z"/>',
   'nav-learn': '<path fill="currentColor" stroke="none" d="M12 4 1.5 9 12 14l8.5-4.05V15H22V9Z"/><path fill="currentColor" stroke="none" d="M6 12.6V16c0 1.9 2.7 3.5 6 3.5s6-1.6 6-3.5v-3.4l-6 2.9Z"/>',
   'nav-coach': '<path fill="currentColor" stroke="none" d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8.5L7 20.5v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z"/>',

@@ -32,7 +32,9 @@ import { applyPrefs, BOARD_THEMES, fitBoardToPieces, PIECE_SETS, pickLook, prefs
 import { homeSide, mountHome, resetHome } from './ui/screens/home.ts';
 import { handlePlayClick, mountPlay, play, playBar, setBotLevel } from './ui/screens/play.ts';
 import { playBot } from './ui/screens/play-bot.ts';
-import { enterReview, handleReviewClick, handleReviewSubmit, mountReview, review } from './ui/screens/review.ts';
+import type { Side } from '../shared/chess.ts';
+import { focusReviewView, pickReviewView } from './ui/report.ts';
+import { enterReview, handleReviewClick, handleReviewInput, handleReviewPaste, handleReviewSubmit, mountReview, review } from './ui/screens/review.ts';
 import { handleTrainClick, mountTrain, startDaily, startLesson, startPuzzleId, syncClassRun, train } from './ui/screens/train.ts';
 import { handleLearnClick, learn, mountLearn, resetLearn } from './ui/screens/learn.ts';
 import { handleOnlineClick, hasLiveGame, leaveOnline, markOnlineEndSeen, miniOnline, mountOnline, online, onlineBar } from './ui/screens/online.ts';
@@ -75,7 +77,7 @@ const SCREENS: Record<string, Screen> = {
   // (trước đây cột phải của Chơi trống một khoảng to dưới "Hai người một máy")
   choi: { title: 'Chơi', render: () => (onlineView() ? online() : play(homeSide())) },
   'choi-may': { title: 'Chơi với máy', render: playBot },
-  'xem-lai': { title: 'Xem lại ván', render: review },
+  'xem-lai': { title: 'Chấm ván', render: review },
   'on-tap': { title: 'Ôn tập', render: train },
   hoc: { title: 'Học', render: learn },
   lop: { title: 'Lớp học cờ', render: classroom },
@@ -87,9 +89,10 @@ const SCREENS: Record<string, Screen> = {
 };
 
 const NAV: { route: string; label: string; icon: IconName }[] = [
-  // Xem lại và Đấu không còn là tab riêng: chấm ván hiện ngay khi hết ván, danh
-  // sách ván cũ nằm trong Hồ sơ; đấu với người là một chế độ của tab Chơi.
+  // Đấu với người là một chế độ của tab Chơi, không có tab riêng.
   { route: 'choi', label: 'Chơi', icon: 'nav-play' },
+  // Dán ván từ chess.com, Lichess và mở lại ván cũ (người dùng muốn nó là tab chính, 31/12/2026)
+  { route: 'xem-lai', label: 'Chấm ván', icon: 'nav-review' },
   { route: 'on-tap', label: 'Ôn tập', icon: 'nav-puzzle' },
   { route: 'hoc', label: 'Học', icon: 'nav-learn' },
   // AI đọc lịch sử ván của bạn: lỗi hay lặp lại + lộ trình học
@@ -115,7 +118,7 @@ function shortName(): string {
 
 function topLink(route: string, label: string, name: IconName, current: string): string {
   return (
-    `<a class="top-link${route === current ? ' is-active' : ''}" href="#/${route}"` +
+    `<a class="top-link${route === current ? ' is-active' : ''}" href="#/${route}" title="${esc(label)}" aria-label="${esc(label)}"` +
     `${route === current ? ' aria-current="page"' : ''}>${icon(name, 18)}<span>${label}</span></a>`
   );
 }
@@ -174,7 +177,7 @@ function siteFooter(): string {
   );
 }
 
-/** Thanh điều hướng dưới đáy, chỉ hiện trên điện thoại. */
+/** Thanh điều hướng dưới đáy, chỉ hiện trên điện thoại. Tài khoản nằm trên header cho đủ chỗ năm mục; Thống kê (chủ trang) vào từ màn Tài khoản. */
 function bottomNav(r: string): string {
   const current = tabOf(r); // sảnh là tab Chơi, như siteHeader
   const item = (route: string, label: string, name: IconName) =>
@@ -182,8 +185,6 @@ function bottomNav(r: string): string {
   return (
     `<nav class="nav" aria-label="Chính (điện thoại)">` +
     NAV.map((n) => item(n.route, n.label, n.icon)).join('') +
-    (auth.user?.admin ? item('thong-ke', 'Thống kê', 'nav-stats') : '') +
-    item('tai-khoan', shortName(), 'nav-user') +
     `</nav>`
   );
 }
@@ -518,7 +519,7 @@ function render(): void {
   const nướcCũ = app.dataset.route === r ? (app.querySelector<HTMLElement>('.move-list .move.is-current')?.dataset.ply ?? null) : null;
   // Bấm "Tiếp" (khoảnh khắc sau) bằng bàn phím: vẽ lại thay nút mới, giữ tiêu điểm ở đó
   const đangỞTiếp = document.activeElement?.classList.contains('rv-next') ?? false;
-  if (r === 'xem-lai' && app.dataset.route !== r) enterReview();
+  if (r === 'xem-lai') enterReview(app.dataset.route !== r);
   app.innerHTML =
     siteHeader(r) +
     `<main>${away ? miniAway() : screen.render()}${siteFooter()}</main>` +
@@ -749,6 +750,17 @@ document.addEventListener('click', (e) => {
   }
 
   // Màn chơi và màn xem lại tự lo các nút của chúng
+  if ((route() === 'xem-lai' || sharedIdFromPath()) && handleReviewClick(el, render)) return;
+  // Đổi bên đang xem ở bảng chấm hiện ngay sau ván (tab Chơi, ván online)
+  const bên = el.closest<HTMLElement>('[data-review-view]');
+  if (bên) {
+    pickReviewView((bên.dataset.reviewView || null) as Side | null);
+    render();
+    // Tới luôn lỗi đầu tiên của bên vừa chọn
+    document.querySelector<HTMLElement>('.rv .rv-chip')?.click();
+    focusReviewView();
+    return;
+  }
   if (route() === 'choi' || route() === '') {
     if (onlineView()) {
       if (handleOnlineClick(el, render)) return;
@@ -757,7 +769,6 @@ document.addEventListener('click', (e) => {
       if (playMode() === 'online' && handleOnlineClick(el, render)) return;
     }
   }
-  if ((route() === 'xem-lai' || sharedIdFromPath()) && handleReviewClick(el, render)) return;
   if (route() === 'on-tap' && handleTrainClick(el, render)) return;
   if (route() === 'hoc' && handleLearnClick(el)) return;
   if (route() === 'huan-luyen' && handleCoachClick(el, render)) return;
@@ -854,7 +865,14 @@ document.addEventListener(
 );
 document.addEventListener('pointercancel', () => (tap = null), true);
 
-/* ---------------- Gửi biểu mẫu (Lớp học cờ) ---------------- */
+/* ---------------- Gửi biểu mẫu (Lớp học cờ, Chấm ván) ---------------- */
+
+document.addEventListener('input', (e) => {
+  if (route() === 'xem-lai') handleReviewInput(e, render);
+});
+document.addEventListener('paste', (e) => {
+  if (route() === 'xem-lai') handleReviewPaste(e, render);
+});
 
 document.addEventListener('submit', (e) => {
   const f = e.target as HTMLFormElement;

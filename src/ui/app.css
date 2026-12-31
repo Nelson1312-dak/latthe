@@ -93,7 +93,7 @@
 }
 .top-link.is-active {
   color: var(--text-1);
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--text-1);
 }
 .top-link .icon {
   color: var(--text-3);
@@ -109,7 +109,7 @@
   flex: none;
 }
 .site-right .top-link span {
-  max-width: 14ch;
+  max-width: 18ch;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -394,8 +394,12 @@
     padding: 0 var(--s-4);
     gap: var(--s-3);
   }
-  .top-link span {
+  /* Máy tính bảng: năm mục chính có chữ, chỉ Cài đặt và tài khoản thu về biểu tượng */
+  .site-right .top-link span {
     display: none;
+  }
+  .top-nav .top-link {
+    padding: 0 var(--s-2);
   }
 }
 
